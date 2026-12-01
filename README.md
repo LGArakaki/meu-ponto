@@ -1,0 +1,104 @@
+⏱️ Meu Ponto
+
+Cartão de ponto pessoal em formato de app (PWA): registre entrada e saída, desconte intervalos automaticamente, acompanhe as horas do mês e veja uma estimativa do que você tem a receber.
+
+Abrir o app: https://lgarakaki.github.io/meu-ponto/
+
+Ferramenta de apoio pessoal. Os valores são estimativas e não substituem o registro oficial do empregador nem o cálculo da folha de pagamento. Confira com o seu holerite.
+
+Recursos
+
+• Ponto com um toque: registrar entrada e saída, nos turnos dia ou noite, inclusive quando o turno passa da meia-noite
+• Intervalos automáticos: defina o início e o fim de cada intervalo por turno; eles são descontados das horas trabalhadas
+• Resumo do mês: horas trabalhadas, dias trabalhados e lista de registros, com navegação entre os meses
+• Registros manuais: adicionar, corrigir ou excluir, com observação em cada registro
+• Valores e adicionais: valor da hora, hora extra, sábado, domingo, adicional noturno, bônus por hora e bônus mensal
+• PDF do mês: calendário com os horários de cada dia, totais, cards de valores previstos e observações
+• Exportar CSV do mês, que abre no Google Planilhas
+• Backup e restauração dos dados
+• Saudação e nome: “Bom dia”, “Boa tarde” ou “Boa noite” conforme o horário do celular
+• Funciona offline depois do primeiro carregamento
+
+Como usar
+
+1. Toque na engrenagem (Ajustes) e preencha o nome, os intervalos de cada turno e, se quiser, os valores e adicionais.
+2. Na tela inicial, escolha o turno e toque em Registrar entrada. Ao terminar, toque em Registrar saída.
+3. Para corrigir ou incluir um dia, toque no registro na lista ou em Adicionar manual.
+4. Para gerar o relatório, use PDF do mês ou Exportar CSV. Use ‹ › para escolher outro mês.
+
+Ajustes
+
+Campo
+Para que serve
+Seu nome
+Aparece no topo da tela inicial
+Intervalos por turno
+Início e fim de cada intervalo; vale para os próximos registros
+Moeda
+Iene (¥) ou real (R$)
+Valor da hora
+Base do cálculo
+Hora extra (%) e “vale após”
+Adicional para as horas acima do limite diário (padrão: 8 h)
+Sábado e domingo (%)
+Adicional para os turnos iniciados nesses dias
+Noturno (%) e período
+Adicional para as horas trabalhadas no período (padrão: 22:00 às 05:00)
+Bônus por hora
+Valor fixo para cada hora trabalhada
+Bônus mensal
+Valor fixo, somado uma vez por mês com registros
+
+Campos vazios valem zero.
+
+Como o cálculo funciona
+
+• O turno pertence ao dia da entrada. Um turno da noite que começa na sexta e termina no sábado conta como sexta, inclusive para sábado/domingo e para o mês.
+• Horas extras: são as horas trabalhadas acima do limite diário, contadas por turno.
+• Adicional noturno: vale só para as horas realmente trabalhadas dentro do período, sem contar os intervalos.
+• Quando mais de um adicional coincide (por exemplo, extra e noturno), os percentuais se somam.
+• Mudou um valor nos Ajustes? Todos os meses são recalculados com os valores atuais.
+• Ainda não estão incluídos: feriado, folga e hora extra semanal.
+
+Instalação
+
+• Android (Chrome): menu ⋮ → Instalar app ou Adicionar à tela inicial
+• iPhone (Safari): Compartilhar → Adicionar à Tela de Início
+
+Privacidade e backup
+
+Os registros ficam somente no seu aparelho. O app não envia dados para servidores.
+
+• O backup é um arquivo .json sem senha: guarde-o em local seguro. Ele contém seus registros, nome, intervalos e valores.
+• O PDF do mês mostra os valores e o seu valor da hora. Compartilhe com cuidado.
+• Restaurar um backup substitui todos os registros atuais.
+• Este app e o Meu Scanner usam o mesmo endereço principal (lgarakaki.github.io). Apagar os dados do site no navegador pode apagar os dados dos dois apps. Faça backup antes.
+
+Arquivos
+
+Arquivo
+Função
+index.html
+Telas e estilo
+app.js
+Registro de ponto, cálculos, PDF e backup
+sw.js
+Funcionamento offline
+manifest.json
+Dados de instalação
+icon-192.png, icon-512.png
+Ícones
+README.md
+Este arquivo
+
+Feito com HTML, CSS e JavaScript, sem bibliotecas externas.
+
+Atualizações
+
+Ao atualizar o app, envie todos os arquivos juntos ao repositório e confira em Ajustes o número da versão, no fim da tela. Os arquivos precisam ter os mesmos nomes (não pode haver cópias como index (1).html).
+
+Para quem mantém o código: ao alterar o app, mude o número da versão em index.html (app.js?v=), em sw.js (nome do cache e app.js?v=) e no texto “Versão” dos Ajustes.
+
+Autor
+
+Luiz Gustavo Arakaki (@LGArakaki)
