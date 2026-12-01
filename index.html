@@ -29,7 +29,9 @@ fieldset{border:0;padding:0;margin:0 0 12px}legend{font-weight:600;padding:0}
 <div class="row"><div class="box">Horas no mês<b id="total"></b></div><div class="box">Dias trabalhados<b id="days"></b></div></div>
 <div class="box" id="estBox" hidden>Estimativa do mês<b id="est"></b><small id="estDet"></small></div>
 <div id="list"></div>
-<div class="row"><button class="s" id="add">Adicionar manual</button><button class="s" id="csv">Exportar mês</button></div>
+<div class="row"><button class="s" id="add">Adicionar manual</button><button class="s" id="csv">Exportar CSV</button></div>
+<div class="row"><button id="pdfBtn">PDF do mês</button></div>
+<img id="pdfPrev" alt="Prévia da primeira página do PDF" hidden style="width:100%;margin-top:6px;border:1px solid #8886;border-radius:8px">
 </main>
 <dialog id="dRec"><b>Registro</b><label>Turno<select id="rShift"><option value="dia">Dia</option><option value="noite">Noite</option></select></label>
 <label>Entrada<input type="datetime-local" id="rIn"></label><label>Saída (vazio se em andamento)<input type="datetime-local" id="rOut"></label>
