@@ -16,6 +16,9 @@ button{font:inherit;font-weight:600;border:0;border-radius:14px;padding:12px;bac
 .item{display:flex;justify-content:space-between;gap:8px;width:100%;text-align:left;background:none;color:var(--tx);border-radius:0;border-bottom:1px solid #8883;padding:12px 0;font-weight:400}
 small{opacity:.75;display:block}dialog{width:min(92vw,420px);border:0;border-radius:18px;background:var(--card);color:var(--tx);max-height:90vh}dialog::backdrop{background:#0009}
 input,select{display:block;width:100%;font:inherit;padding:10px;margin:4px 0 10px;border-radius:10px;border:1px solid #8886;background:var(--bg);color:var(--tx)}
+fieldset{border:0;padding:0;margin:0 0 12px}legend{font-weight:600;padding:0}
+.iv{margin:6px 0}.iv input{margin:0}.iv .sp,.iv button{flex:0 0 44px}.iv button{padding:10px 0}.hd small{text-align:center}
+.r{text-align:right}#estBox{margin:0 0 10px}.note{font-size:.85rem;opacity:.75}
 [hidden]{display:none!important}
 </style></head><body><main>
 <div class="top"><h1>Meu Ponto</h1><button class="s" id="bCfg">Ajustes</button></div>
@@ -24,15 +27,25 @@ input,select{display:block;width:100%;font:inherit;padding:10px;margin:4px 0 10p
 <button id="punch"></button>
 <div class="row"><button class="s" id="prev" aria-label="Mês anterior">‹</button><b class="c" id="month"></b><button class="s" id="next" aria-label="Próximo mês">›</button></div>
 <div class="row"><div class="box">Horas no mês<b id="total"></b></div><div class="box">Dias trabalhados<b id="days"></b></div></div>
+<div class="box" id="estBox" hidden>Estimativa do mês<b id="est"></b><small id="estDet"></small></div>
 <div id="list"></div>
 <div class="row"><button class="s" id="add">Adicionar manual</button><button class="s" id="csv">Exportar mês</button></div>
 </main>
 <dialog id="dRec"><b>Registro</b><label>Turno<select id="rShift"><option value="dia">Dia</option><option value="noite">Noite</option></select></label>
 <label>Entrada<input type="datetime-local" id="rIn"></label><label>Saída (vazio se em andamento)<input type="datetime-local" id="rOut"></label>
-<label>Intervalos descontados<input id="rBr" placeholder="12:00-13:00, 15:00-15:10"></label><label>Observação<input id="rNote" maxlength="80"></label><p id="rMsg" role="alert"></p>
+<fieldset><legend>Intervalos descontados</legend><div class="row iv hd"><small>Início</small><small>Fim</small><span class="sp"></span></div><div id="rBrList"></div><button type="button" class="s" id="rBrAdd">+ Adicionar intervalo</button></fieldset><label>Observação<input id="rNote" maxlength="80"></label><p id="rMsg" role="alert"></p>
 <div class="row"><button class="s" id="rCancel">Cancelar</button><button id="rSave">Salvar</button></div><div class="row"><button class="s" id="rDel">Excluir registro</button></div></dialog>
-<dialog id="dCfg"><b>Intervalos por turno</b><p>Formato 12:00-13:00, separados por vírgula. Valem para os próximos registros.</p>
-<label>Turno do dia<input id="cDia" placeholder="12:00-13:00"></label><label>Turno da noite<input id="cNoite" placeholder="00:00-01:00"></label><p id="cMsg" role="alert"></p>
+<dialog id="dCfg"><b>Intervalos por turno</b><p>Informe o início e o fim de cada intervalo. Valem para os próximos registros. Pode passar da meia-noite, como 23:30 a 00:30.</p>
+<fieldset><legend>Turno do dia</legend><div class="row iv hd"><small>Início</small><small>Fim</small><span class="sp"></span></div><div id="cDiaList"></div><button type="button" class="s" id="cDiaAdd">+ Adicionar intervalo</button></fieldset><fieldset><legend>Turno da noite</legend><div class="row iv hd"><small>Início</small><small>Fim</small><span class="sp"></span></div><div id="cNoiteList"></div><button type="button" class="s" id="cNoiteAdd">+ Adicionar intervalo</button></fieldset><fieldset><legend>Valores e adicionais</legend>
+<label>Moeda<select id="pCur"><option value="JPY">Iene (¥)</option><option value="BRL">Real (R$)</option></select></label>
+<label>Valor da hora<input type="number" id="pRate" min="0" step="any" inputmode="decimal"></label>
+<div class="row"><label>Hora extra (adicional %)<input type="number" id="pOt" min="0" step="any" inputmode="decimal"></label><label>Vale após (horas por dia)<input type="number" id="pOtAfter" min="0.5" max="24" step="any" inputmode="decimal"></label></div>
+<div class="row"><label>Sábado (adicional %)<input type="number" id="pSat" min="0" step="any" inputmode="decimal"></label><label>Domingo (adicional %)<input type="number" id="pSun" min="0" step="any" inputmode="decimal"></label></div>
+<div class="row"><label>Noturno (adicional %)<input type="number" id="pNight" min="0" step="any" inputmode="decimal"></label></div>
+<div class="row"><label>Período noturno: das<input type="time" id="pNF"></label><label>até<input type="time" id="pNT"></label></div>
+<div class="row"><label>Bônus por hora<input type="number" id="pBh" min="0" step="any" inputmode="decimal"></label><label>Bônus mensal<input type="number" id="pBm" min="0" step="any" inputmode="decimal"></label></div>
+<p class="note">Campos vazios valem zero. A hora extra vale para as horas acima do limite diário. Sábado e domingo valem para todas as horas do turno, pela data de entrada. O adicional noturno vale para as horas trabalhadas dentro do período, sem contar os intervalos. Quando mais de um adicional coincide, os percentuais se somam. O bônus por hora vale para todas as horas trabalhadas, e o mensal entra uma vez por mês com registros. É uma estimativa: confira com o seu holerite.</p></fieldset>
+<p id="cMsg" role="alert"></p>
 <div class="row"><button class="s" id="cCancel">Cancelar</button><button id="cSave">Salvar</button></div>
 <div class="row"><button class="s" id="bkSave">Fazer backup</button><button class="s" id="bkLoad">Restaurar</button></div><input type="file" id="bkFile" accept=".json,application/json" hidden></dialog>
 <script src="app.js"></script></body></html>
