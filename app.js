@@ -84,7 +84,8 @@ function ganho(r){
   const P=pay(), dow=new Date(r.in).getDay(), dia=dow===6?P.satPct:dow===0?P.sunPct:0, {nor,ext}=partes(r);
   const mn=soma(nor), mx=soma(ext), m=mn+mx, nt=noturnoEm(nor,r)+noturnoEm(ext,r);
   const valor=P.rate/60*(mn*(1+dia/100)+mx*(1+(dia+P.otPct)/100)+nt*P.nightPct/100)+P.bonusH*m/60;
-  return{valor,extra:mx,noturno:nt,m,dow};
+  const k=P.rate/60;
+  return{valor,extra:mx,noturno:nt,m,dow,parts:{base:k*m,ot:k*mx*P.otPct/100,fds:k*m*dia/100,noite:k*nt*P.nightPct/100,bh:P.bonusH*m/60}};
 }
 function estimativa(fechados){
   const P=pay(), box=$('estBox');
@@ -169,5 +170,147 @@ $('bkFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f
     if(!d.cfg||!Array.isArray(d.recs)||!d.recs.every(r=>Number.isFinite(r.in)&&(r.out===null||Number.isFinite(r.out))&&validas(r.br||'')))throw 0;
     if(!confirm('Substituir todos os registros atuais pelos do backup?'))return;data=d;save();$('dCfg').close();render()}catch(err){alert('Arquivo de backup inválido.')}};
 $('shift').value=new Date().getHours()>=5&&new Date().getHours()<17?'dia':'noite';
+// ===== PDF do mês: calendário com horários, totais, valores previstos e observações =====
+const DIAS_SEM=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
+const FONTE='system-ui, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
+const PW=2480, PH=3508, PM=120;
+const pc=n=>String(n).replace('.',',');
+const novaPagina=()=>{const c=document.createElement('canvas');c.width=PW;c.height=PH;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,PW,PH);return{c,x}};
+function T(x,s,px,py,tam,peso,cor,al,maxW){
+  x.font=`${peso} ${tam}px ${FONTE}`;x.fillStyle=cor;x.textAlign=al||'left';
+  if(maxW)while(s.length>1&&x.measureText(s).width>maxW)s=s.slice(0,-2)+'…';
+  x.fillText(s,px,py);
+}
+function rr(x,a,b,w,h,r){x.beginPath();x.moveTo(a+r,b);x.arcTo(a+w,b,a+w,b+h,r);x.arcTo(a+w,b+h,a,b+h,r);x.arcTo(a,b+h,a,b,r);x.arcTo(a,b,a+w,b,r);x.closePath()}
+function quebra(x,s,max){const L=[];let l='';for(const p of s.split(/\s+/)){const t=l?l+' '+p:p;if(x.measureText(t).width>max&&l){L.push(l);l=p}else l=t}if(l)L.push(l);return L}
+function cartao(x,px,py,w,h,rot,val,sub,forte){
+  x.fillStyle=forte?'#6c3bff':'#f3f0ff';rr(x,px,py,w,h,24);x.fill();
+  T(x,rot,px+24,py+46,28,'500',forte?'#e6deff':'#6b6880','left',w-48);
+  let tam=forte?72:60;x.font=`700 ${tam}px ${FONTE}`;
+  while(tam>28&&x.measureText(val).width>w-48){tam-=4;x.font=`700 ${tam}px ${FONTE}`}
+  T(x,val,px+24,py+118,tam,'700',forte?'#fff':'#1c1b22');
+  if(sub)T(x,sub,px+24,py+160,24,'400',forte?'#e6deff':'#6b6880','left',w-48);
+}
+async function montaPdf(jpgs){
+  const enc=new TextEncoder(), parts=[], offs=[];let len=0;
+  const add=v=>{const b=typeof v==='string'?enc.encode(v):v;parts.push(b);len+=b.length};
+  const obj=(n,...v)=>{offs[n]=len;add(n+' 0 obj\n');v.forEach(add);add('\nendobj\n')};
+  add('%PDF-1.4\n');
+  obj(1,'<</Type/Catalog/Pages 2 0 R>>');
+  obj(2,`<</Type/Pages/Kids[${jpgs.map((p,i)=>(3+i*3)+' 0 R').join(' ')}]/Count ${jpgs.length}>>`);
+  for(let i=0;i<jpgs.length;i++){
+    const p=jpgs[i], n=3+i*3, jpg=new Uint8Array(await p.blob.arrayBuffer()), draw='q 595.28 0 0 841.89 0 0 cm /I Do Q';
+    obj(n,`<</Type/Page/Parent 2 0 R/MediaBox[0 0 595.28 841.89]/Resources<</XObject<</I ${n+1} 0 R>>>>/Contents ${n+2} 0 R>>`);
+    obj(n+1,`<</Type/XObject/Subtype/Image/Width ${p.w}/Height ${p.h}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${jpg.length}>>\nstream\n`,jpg,'\nendstream');
+    obj(n+2,`<</Length ${draw.length}>>\nstream\n${draw}\nendstream`);
+  }
+  const start=len, total=offs.length;
+  add(`xref\n0 ${total}\n0000000000 65535 f \n`+offs.slice(1).map(o=>String(o).padStart(10,'0')+' 00000 n \n').join('')+`trailer\n<</Size ${total}/Root 1 0 R>>\nstartxref\n${start}\n%%EOF`);
+  return new Blob(parts,{type:'application/pdf'});
+}
+async function gerarPdfMes(){
+  const P=pay(), L=doMes().slice().sort((a,b)=>a.in-b.in), fechados=L.filter(r=>r.out), vals=ativo(P)&&fechados.length>0;
+  if(!L.length){alert('Não há registros neste mês.');return}
+  const ano=ref.getFullYear(), mes=ref.getMonth(), nDias=new Date(ano,mes+1,0).getDate(), prim=new Date(ano,mes,1).getDay(), linhas=Math.ceil((prim+nDias)/7);
+  // totais do mês, com as mesmas contas da tela
+  let totMin=0,ex=0,sa=0,su=0,no=0,total=P.bonusM,cb=0,cot=0,csa=0,csu=0,cno=0,cbh=0;
+  const dias=new Set(), G=new Map();
+  for(const r of fechados){
+    const g=ganho(r);G.set(r,g);totMin+=g.m;ex+=g.extra;no+=g.noturno;dias.add(local(r.in).slice(0,10));
+    total+=g.valor;cb+=g.parts.base;cot+=g.parts.ot;cno+=g.parts.noite;cbh+=g.parts.bh;
+    if(g.dow===6){sa+=g.m;csa+=g.parts.fds}if(g.dow===0){su+=g.m;csu+=g.parts.fds}
+  }
+  const paginas=[novaPagina()];let x=paginas[0].x, y=PM;
+  const garante=h=>{if(y+h>PH-PM-70){const p=novaPagina();paginas.push(p);x=p.x;y=PM}};
+  // cabeçalho
+  const mesNome=ref.toLocaleDateString('pt-BR',{month:'long',year:'numeric'});
+  T(x,'Cartão de ponto',PM,y+70,84,'700','#1c1b22');
+  T(x,mesNome.charAt(0).toUpperCase()+mesNome.slice(1),PM,y+140,52,'600','#6c3bff');
+  T(x,'Gerado em '+new Date().toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'}),PW-PM,y+60,28,'400','#6b6880','right');
+  y+=190;
+  // cards em grade de 6 colunas
+  const grade=itens=>{
+    const gap=20, c6=(PW-2*PM-gap*5)/6, h=190;let col=0;
+    for(const it of itens){const sp=it.span||1;if(col+sp>6){col=0;y+=h+gap}
+      cartao(x,PM+col*(c6+gap),y,c6*sp+gap*(sp-1),h,it.r,it.v,it.s,it.forte);col+=sp}
+    y+=h+20;
+  };
+  grade([{r:'Horas trabalhadas',v:dur(totMin),s:`${fechados.length} registro(s)`},{r:'Dias trabalhados',v:String(dias.size)},
+    {r:'Horas extras',v:dur(ex),s:`acima de ${pc(P.otAfter)}h por dia`},{r:'Sábados',v:dur(sa)},{r:'Domingos',v:dur(su)},
+    ...(P.nightPct>0?[{r:'Horas noturnas',v:dur(no),s:`${P.nightFrom} às ${P.nightTo}`}]:[])]);
+  if(vals){
+    const it=[{r:'Previsto a receber',v:moeda(total),s:'estimativa do mês',span:2,forte:true}];
+    if(P.rate>0)it.push({r:'Horas trabalhadas',v:moeda(cb),s:`${dur(totMin)} x valor da hora`});
+    if(P.otPct>0)it.push({r:'Adicional hora extra',v:moeda(cot),s:`+${pc(P.otPct)}% · ${dur(ex)}`});
+    if(P.satPct>0)it.push({r:'Adicional sábado',v:moeda(csa),s:`+${pc(P.satPct)}% · ${dur(sa)}`});
+    if(P.sunPct>0)it.push({r:'Adicional domingo',v:moeda(csu),s:`+${pc(P.sunPct)}% · ${dur(su)}`});
+    if(P.nightPct>0)it.push({r:'Adicional noturno',v:moeda(cno),s:`+${pc(P.nightPct)}% · ${dur(no)}`});
+    if(P.bonusH>0)it.push({r:'Bônus por hora',v:moeda(cbh),s:`${moeda(P.bonusH)} por hora`});
+    if(P.bonusM>0)it.push({r:'Bônus mensal',v:moeda(P.bonusM)});
+    grade(it);
+    const par=[];
+    if(P.rate>0)par.push(`valor da hora ${moeda(P.rate)}`);
+    if(P.otPct>0)par.push(`extra +${pc(P.otPct)}% após ${pc(P.otAfter)}h/dia`);
+    if(P.satPct>0)par.push(`sábado +${pc(P.satPct)}%`);if(P.sunPct>0)par.push(`domingo +${pc(P.sunPct)}%`);
+    if(P.nightPct>0)par.push(`noturno +${pc(P.nightPct)}% (${P.nightFrom}–${P.nightTo})`);
+    if(par.length){T(x,'Parâmetros: '+par.join(' · '),PM,y+14,26,'400','#6b6880','left',PW-2*PM);y+=54}
+  }
+  y+=10;
+  // calendário
+  const cw=(PW-2*PM)/7, ch=300;
+  for(let i=0;i<7;i++){x.fillStyle=i===0?'#ffd9e2':i===6?'#d9e8ff':'#ece9f7';x.fillRect(PM+i*cw,y,cw,56);T(x,DIAS_SEM[i],PM+i*cw+cw/2,y+40,32,'700','#1c1b22','center')}
+  y+=56;const topo=y;
+  const porDia={};L.forEach(r=>{(porDia[new Date(r.in).getDate()]??=[]).push(r)});
+  for(let idx=0;idx<linhas*7;idx++){
+    const col=idx%7, d=idx-prim+1, cx=PM+col*cw, cy=topo+Math.floor(idx/7)*ch, vazio=d<1||d>nDias;
+    x.fillStyle=vazio?'#f4f4f8':col===0?'#fff0f3':col===6?'#eef4ff':'#fff';x.fillRect(cx,cy,cw,ch);
+    x.strokeStyle='#cfcfda';x.lineWidth=2;x.strokeRect(cx,cy,cw,ch);
+    if(vazio)continue;
+    T(x,String(d),cx+14,cy+44,38,'700',col===0?'#c2255c':col===6?'#2f6fdc':'#1c1b22');
+    const rs=porDia[d]||[];if(!rs.length)continue;
+    const mw=cw-28, dois=rs.length>1;
+    T(x,[...new Set(rs.map(r=>r.turno==='noite'?'Noite':'Dia'))].join('/'),cx+cw-14,cy+40,24,'500','#6b6880','right');
+    let ty=cy+92;
+    for(const r of rs.slice(0,2)){
+      const saida=r.out?(local(r.out).slice(0,10)!==local(r.in).slice(0,10)?`${hora(r.out)} (+1)`:hora(r.out)):'…', g=G.get(r);
+      T(x,`${hora(r.in)}–${saida}`,cx+14,ty,30,'700','#1c1b22','left',mw);ty+=40;
+      if(!g){T(x,'em andamento',cx+14,ty,26,'400','#c2255c','left',mw);ty+=50;continue}
+      if(dois){T(x,dur(g.m)+(vals?' · '+moeda(g.valor):''),cx+14,ty,27,'500','#1c1b22','left',mw);ty+=50}
+      else{
+        T(x,dur(g.m)+(g.extra>0?` · extra ${dur(g.extra)}`:''),cx+14,ty,28,'500','#1c1b22','left',mw);ty+=40;
+        if(vals){T(x,moeda(g.valor),cx+14,ty,28,'700','#6c3bff','left',mw);ty+=40}
+      }
+    }
+    if(rs.length>2)T(x,`+${rs.length-2} registro(s)`,cx+14,cy+ch-48,22,'400','#6b6880','left',mw);
+    const nota=rs.map(r=>r.note).find(Boolean);
+    if(nota)T(x,'Obs: '+nota,cx+14,cy+ch-18,24,'italic 400','#6b6880','left',mw);
+  }
+  y=topo+linhas*ch+50;
+  // observações completas
+  const notas=L.filter(r=>r.note);
+  if(notas.length){
+    garante(130);T(x,'Observações do mês',PM,y+40,40,'700','#1c1b22');y+=76;
+    for(const r of notas){
+      const d=new Date(r.in), pre=`${p2(d.getDate())}/${p2(d.getMonth()+1)} (${DIAS_SEM[d.getDay()]}) ${hora(r.in)}–${r.out?hora(r.out):'…'}: `;
+      x.font=`400 30px ${FONTE}`;const ls=quebra(x,pre+r.note,PW-2*PM);
+      const n0=paginas.length;garante(ls.length*42+12);
+      if(paginas.length>n0){T(x,'Observações do mês (continuação)',PM,y+40,40,'700','#1c1b22');y+=76}
+      ls.forEach((ln,i)=>T(x,ln,PM,y+34+i*42,30,'400','#1c1b22'));y+=ls.length*42+12;
+    }
+  }
+  paginas.forEach((p,i)=>{
+    T(p.x,'Meu Ponto · valores estimados com base nos ajustes do app; confira com o holerite. Sábado e domingo valem pela data de entrada do turno.',PM,PH-60,24,'400','#8a879a','left',PW-2*PM-300);
+    T(p.x,`Página ${i+1} de ${paginas.length}`,PW-PM,PH-60,24,'400','#8a879a','right');
+  });
+  const jpgs=[];for(const p of paginas)jpgs.push({blob:await new Promise(r=>p.c.toBlob(r,'image/jpeg',.92)),w:PW,h:PH});
+  baixar(`ponto_${local(ref).slice(0,7)}.pdf`,await montaPdf(jpgs),'application/pdf');
+  const t=document.createElement('canvas');t.width=900;t.height=Math.round(900*PH/PW);t.getContext('2d').drawImage(paginas[0].c,0,0,t.width,t.height);
+  $('pdfPrev').src=t.toDataURL('image/jpeg',.7);$('pdfPrev').hidden=false;
+}
+$('pdfBtn').onclick=async()=>{const b=$('pdfBtn');b.disabled=true;b.textContent='Gerando…';
+  try{await gerarPdfMes()}catch(e){alert('Não consegui gerar o PDF.')}
+  b.disabled=false;b.textContent='PDF do mês'};
+['prev','next'].forEach(i=>$(i).addEventListener('click',()=>$('pdfPrev').hidden=true));
+
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 tick();render();setInterval(tick,1000);setInterval(render,30000);
