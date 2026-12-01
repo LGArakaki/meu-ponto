@@ -102,7 +102,14 @@ let ref=new Date();ref.setDate(1);
 const aberto=()=>data.recs.find(r=>!r.out);
 const doMes=()=>data.recs.filter(r=>local(r.in).slice(0,7)===local(ref).slice(0,7)).sort((a,b)=>b.in-a.in);
 const dataCurta=t=>new Date(t).toLocaleDateString('pt-BR',{weekday:'short',day:'2-digit',month:'2-digit'});
+// saudação pelo relógio do celular: 5h–11h59 bom dia, 12h–17h59 boa tarde, o resto boa noite
+function saudacao(){
+  const g=$('greet'), t=$('title');if(!g||!t)return;
+  const h=new Date().getHours(), s=h>=5&&h<12?'Bom dia':h>=12&&h<18?'Boa tarde':'Boa noite', n=(data.cfg.nome||'').trim();
+  g.textContent=n?s+',':s;t.textContent=n||'Meu Ponto';
+}
 function render(){
+  saudacao();
   const a=aberto();
   $('punch').textContent=a?'Registrar saída':'Registrar entrada';$('punch').className=a?'out':'';$('shiftBox').hidden=!!a;
   if(salva)$('status').textContent=a?`Entrada: ${dataCurta(a.in)} às ${hora(a.in)}. Trabalhado: ${dur(minutos(a,Math.max(a.in,agora())))}${Date.now()-a.in>16*36e5?'. Aberto há mais de 16 h: confira a saída.':''}`:'Nenhum ponto em andamento.';
@@ -156,7 +163,7 @@ $('csv').onclick=()=>{
   const linhas=[['Data','Turno','Entrada','Saída','Intervalos','Horas trabalhadas','Observação'],...L.map(r=>[local(r.in).slice(0,10),r.turno,hora(r.in),hora(r.out),r.br,`${Math.floor(minutos(r)/60)}:${p2(minutos(r)%60)}`,r.note])];
   baixar(`ponto_${local(ref).slice(0,7)}.csv`,'\ufeff'+linhas.map(l=>l.map(q).join(',')).join('\r\n'),'text/csv');
 };
-$('bCfg').onclick=()=>{campo('cDiaList','cDiaAdd',data.cfg.dia);campo('cNoiteList','cNoiteAdd',data.cfg.noite);
+$('bCfg').onclick=()=>{$('cNome').value=data.cfg.nome||'';campo('cDiaList','cDiaAdd',data.cfg.dia);campo('cNoiteList','cNoiteAdd',data.cfg.noite);
   const P=pay();$('pCur').value=P.cur;$('pRate').value=P.rate||'';$('pOt').value=P.otPct||'';$('pOtAfter').value=P.otAfter;$('pSat').value=P.satPct||'';$('pSun').value=P.sunPct||'';$('pBh').value=P.bonusH||'';$('pBm').value=P.bonusM||'';$('pNight').value=P.nightPct||'';$('pNF').value=P.nightFrom;$('pNT').value=P.nightTo;$('cMsg').textContent='';$('dCfg').showModal()};
 $('cCancel').onclick=()=>$('dCfg').close();
 $('cSave').onclick=()=>{const d=ler('cDiaList'), n=ler('cNoiteList');if(d===null||n===null)return $('cMsg').textContent='Preencha o início e o fim de cada intervalo, com horários diferentes.';const num=id=>{const v=$(id).value.trim();if(v==='')return 0;const x=Number(v);return Number.isFinite(x)&&x>=0?x:NaN};
@@ -164,7 +171,7 @@ $('cSave').onclick=()=>{const d=ler('cDiaList'), n=ler('cNoiteList');if(d===null
   if(Object.values(np).some(v=>typeof v==='number'&&Number.isNaN(v)))return $('cMsg').textContent='Use apenas números iguais ou maiores que zero.';
   if(np.otAfter<0.5||np.otAfter>24||[np.otPct,np.satPct,np.sunPct,np.nightPct].some(v=>v>500))return $('cMsg').textContent='Confira: a hora extra vale a partir de 0,5 a 24 horas por dia, e os adicionais vão até 500%.';
   if(np.nightPct>0&&np.nightFrom===np.nightTo)return $('cMsg').textContent='O início e o fim do período noturno devem ser diferentes.';
-  data.cfg={...data.cfg,dia:d,noite:n,pay:np};save();$('dCfg').close();render()};
+  data.cfg={...data.cfg,nome:$('cNome').value.trim().replace(/\s+/g,' '),dia:d,noite:n,pay:np};save();$('dCfg').close();render()};
 $('bkSave').onclick=()=>baixar(`ponto-backup_${local(Date.now()).slice(0,10)}.json`,JSON.stringify(data),'application/json');
 $('bkLoad').onclick=()=>$('bkFile').click();
 $('bkFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
