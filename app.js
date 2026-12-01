@@ -1,4 +1,5 @@
 const $=id=>document.getElementById(id), KEY='meu-ponto';
+addEventListener('error',e=>{const s=document.getElementById('status');if(s)s.textContent='Erro ao carregar: '+e.message});
 let data={cfg:{dia:'',noite:''},recs:[]}, salva=true;
 try{data=JSON.parse(localStorage.getItem(KEY))||data}catch(e){salva=false}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(data));salva=true}catch(e){salva=false;$('status').textContent='Atenção: não consegui salvar neste aparelho.'}};
@@ -89,6 +90,7 @@ function ganho(r){
 }
 function estimativa(fechados){
   const P=pay(), box=$('estBox');
+  if(!box)return;
   if(!ativo(P)||!fechados.length){box.hidden=true;return}
   let v=P.bonusM,ex=0,sa=0,su=0,no=0;
   for(const r of fechados){const g=ganho(r);v+=g.valor;ex+=g.extra;no+=g.noturno;if(g.dow===6)sa+=g.m;if(g.dow===0)su+=g.m}
@@ -305,12 +307,12 @@ async function gerarPdfMes(){
   const jpgs=[];for(const p of paginas)jpgs.push({blob:await new Promise(r=>p.c.toBlob(r,'image/jpeg',.92)),w:PW,h:PH});
   baixar(`ponto_${local(ref).slice(0,7)}.pdf`,await montaPdf(jpgs),'application/pdf');
   const t=document.createElement('canvas');t.width=900;t.height=Math.round(900*PH/PW);t.getContext('2d').drawImage(paginas[0].c,0,0,t.width,t.height);
-  $('pdfPrev').src=t.toDataURL('image/jpeg',.7);$('pdfPrev').hidden=false;
+  if($('pdfPrev')){$('pdfPrev').src=t.toDataURL('image/jpeg',.7);$('pdfPrev').hidden=false}
 }
-$('pdfBtn').onclick=async()=>{const b=$('pdfBtn');b.disabled=true;b.textContent='Gerando…';
+if($('pdfBtn'))$('pdfBtn').onclick=async()=>{const b=$('pdfBtn');b.disabled=true;b.textContent='Gerando…';
   try{await gerarPdfMes()}catch(e){alert('Não consegui gerar o PDF.')}
   b.disabled=false;b.textContent='PDF do mês'};
-['prev','next'].forEach(i=>$(i).addEventListener('click',()=>$('pdfPrev').hidden=true));
+['prev','next'].forEach(i=>$(i).addEventListener('click',()=>{if($('pdfPrev'))$('pdfPrev').hidden=true}));
 
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 tick();render();setInterval(tick,1000);setInterval(render,30000);
