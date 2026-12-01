@@ -1,7 +1,17 @@
 const $=id=>document.getElementById(id), KEY='meu-ponto';
 addEventListener('error',e=>{const s=document.getElementById('status');if(s)s.textContent='Erro ao carregar: '+e.message});
-let data={cfg:{dia:'',noite:''},recs:[]}, salva=true;
-try{data=JSON.parse(localStorage.getItem(KEY))||data}catch(e){salva=false}
+let data={cfg:{nome:'',job:1},jobs:[{id:1,nome:'Emprego 1',dia:'',noite:'',pay:{}}],recs:[]}, salva=true;
+// dados antigos (um único emprego) viram o "Emprego 1"
+function migra(d){
+  d.recs=Array.isArray(d.recs)?d.recs:[];
+  if(!Array.isArray(d.jobs)||!d.jobs.length){const c=d.cfg||{};d.jobs=[{id:1,nome:'Emprego 1',dia:c.dia||'',noite:c.noite||'',pay:c.pay||{}}];d.cfg={nome:c.nome||'',job:1}}
+  d.cfg=d.cfg||{};
+  if(!d.jobs.some(j=>j.id===d.cfg.job))d.cfg.job=d.jobs[0].id;
+  d.recs.forEach(r=>{if(!d.jobs.some(j=>j.id===r.job))r.job=d.jobs[0].id});
+  return d;
+}
+try{data=migra(JSON.parse(localStorage.getItem(KEY))||data)}catch(e){salva=false}
+const job=()=>data.jobs.find(j=>j.id===data.cfg.job)||data.jobs[0];
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(data));salva=true}catch(e){salva=false;$('status').textContent='Atenção: não consegui salvar neste aparelho.'}};
 const p2=n=>String(n).padStart(2,'0');
 const local=t=>{const d=new Date(t);return `${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())}T${p2(d.getHours())}:${p2(d.getMinutes())}`};
@@ -55,8 +65,8 @@ function ler(listId){
   return out.join(', ');
 }
 // valores e adicionais (estimativa; as configurações valem para todos os meses)
-const PAYDEF={cur:'JPY',rate:0,otPct:0,otAfter:8,satPct:0,sunPct:0,bonusH:0,bonusM:0,nightPct:0,nightFrom:'22:00',nightTo:'05:00'};
-const pay=()=>({...PAYDEF,...(data.cfg.pay||{})});
+const PAYDEF={cur:'JPY',rate:0,otPct:0,otAfter:8,satPct:0,sunPct:0,bonusH:0,bonusM:0,nightPct:0,nightFrom:'22:00',nightTo:'05:00',regra:'soma'};
+const pay=()=>({...PAYDEF,...(job().pay||{})});
 const moeda=v=>{const P=pay(), d=P.cur==='BRL'?2:0;return (P.cur==='BRL'?'R$ ':'¥')+v.toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d})};
 const ativo=P=>P.rate>0||P.bonusH>0||P.bonusM>0;
 // minutos dentro do período noturno (só horas trabalhadas, sem os intervalos)
@@ -83,10 +93,18 @@ function partes(r){
 }
 function ganho(r){
   const P=pay(), dow=new Date(r.in).getDay(), dia=dow===6?P.satPct:dow===0?P.sunPct:0, {nor,ext}=partes(r);
-  const mn=soma(nor), mx=soma(ext), m=mn+mx, nt=noturnoEm(nor,r)+noturnoEm(ext,r);
-  const valor=P.rate/60*(mn*(1+dia/100)+mx*(1+(dia+P.otPct)/100)+nt*P.nightPct/100)+P.bonusH*m/60;
-  const k=P.rate/60;
-  return{valor,extra:mx,noturno:nt,m,dow,parts:{base:k*m,ot:k*mx*P.otPct/100,fds:k*m*dia/100,noite:k*nt*P.nightPct/100,bh:P.bonusH*m/60}};
+  const mn=soma(nor), mx=soma(ext), m=mn+mx, nN=noturnoEm(nor,r), nE=noturnoEm(ext,r), k=P.rate/60;
+  const parts={base:k*m,ot:0,fds:0,noite:0,bh:P.bonusH*m/60};
+  // quatro grupos de minutos: (normal ou extra) x (fora ou dentro do período noturno)
+  for(const[min,ex,nt]of[[mn-nN,false,false],[nN,false,true],[mx-nE,true,false],[nE,true,true]]){
+    if(min<=0)continue;
+    let src=[['fds',dia]];if(ex)src.push(['ot',P.otPct]);if(nt)src.push(['noite',P.nightPct]);
+    src=src.filter(s=>s[1]>0);
+    if(P.regra==='maior'&&src.length>1)src=[src.reduce((a,b)=>b[1]>a[1]?b:a)]; // só o maior percentual
+    for(const[nome,p]of src)parts[nome]+=k*min*p/100;
+  }
+  const valor=parts.base+parts.ot+parts.fds+parts.noite+parts.bh;
+  return{valor,extra:mx,noturno:nN+nE,m,dow,parts};
 }
 function estimativa(fechados){
   const P=pay(), box=$('estBox');
@@ -100,7 +118,7 @@ function estimativa(fechados){
 }
 let ref=new Date();ref.setDate(1);
 const aberto=()=>data.recs.find(r=>!r.out);
-const doMes=()=>data.recs.filter(r=>local(r.in).slice(0,7)===local(ref).slice(0,7)).sort((a,b)=>b.in-a.in);
+const doMes=()=>data.recs.filter(r=>r.job===job().id&&local(r.in).slice(0,7)===local(ref).slice(0,7)).sort((a,b)=>b.in-a.in);
 const dataCurta=t=>new Date(t).toLocaleDateString('pt-BR',{weekday:'short',day:'2-digit',month:'2-digit'});
 // saudação pelo relógio do celular: 5h–11h59 bom dia, 12h–17h59 boa tarde, o resto boa noite
 function saudacao(){
@@ -108,11 +126,17 @@ function saudacao(){
   const h=new Date().getHours(), s=h>=5&&h<12?'Bom dia':h>=12&&h<18?'Boa tarde':'Boa noite', n=(data.cfg.nome||'').trim();
   g.textContent=n?s+',':s;t.textContent=n||'Meu Ponto';
 }
+function chipsEmprego(){
+  const box=$('jobs');if(!box)return;
+  box.hidden=data.jobs.length<2;
+  box.replaceChildren(...data.jobs.map(j=>{const b=document.createElement('button');b.className='s';b.textContent=j.nome;b.setAttribute('aria-pressed',j.id===data.cfg.job);
+    b.onclick=()=>{data.cfg.job=j.id;save();if($('pdfPrev'))$('pdfPrev').hidden=true;render()};return b}));
+}
 function render(){
-  saudacao();
-  const a=aberto();
-  $('punch').textContent=a?'Registrar saída':'Registrar entrada';$('punch').className=a?'out':'';$('shiftBox').hidden=!!a;
-  if(salva)$('status').textContent=a?`Entrada: ${dataCurta(a.in)} às ${hora(a.in)}. Trabalhado: ${dur(minutos(a,Math.max(a.in,agora())))}${Date.now()-a.in>16*36e5?'. Aberto há mais de 16 h: confira a saída.':''}`:'Nenhum ponto em andamento.';
+  saudacao();chipsEmprego();
+  const a=aberto(), mj=data.jobs.length>1, nomeJob=r=>data.jobs.find(j=>j.id===r.job)?.nome||'';
+  $('punch').textContent=a?'Registrar saída'+(mj&&a.job!==job().id?` · ${nomeJob(a)}`:''):'Registrar entrada';$('punch').className=a?'out':'';$('shiftBox').hidden=!!a;
+  if(salva)$('status').textContent=a?`Entrada: ${dataCurta(a.in)} às ${hora(a.in)}${mj?` (${nomeJob(a)})`:''}. Trabalhado: ${dur(minutos(a,Math.max(a.in,agora())))}${Date.now()-a.in>16*36e5?'. Aberto há mais de 16 h: confira a saída.':''}`:'Nenhum ponto em andamento.';
   const L=doMes(), fechados=L.filter(r=>r.out);
   $('month').textContent=ref.toLocaleDateString('pt-BR',{month:'long',year:'numeric'});
   $('total').textContent=dur(fechados.reduce((s,r)=>s+minutos(r),0));
@@ -133,15 +157,15 @@ $('punch').onclick=()=>{
   const a=aberto(), t=agora();
   if(a){if(t-a.in>864e5){alert('Este ponto passou de 24 horas. Informe a saída correta.');return editar(a)}
     if(!confirm(`Registrar saída às ${hora(t)}?`))return;a.out=Math.max(t,a.in)}
-  else{const turno=$('shift').value;data.recs.push({id:Date.now(),in:t,out:null,turno,br:data.cfg[turno],note:''})}
+  else{const turno=$('shift').value;data.recs.push({id:Date.now(),in:t,out:null,turno,br:job()[turno],note:'',job:job().id})}
   ref=new Date(a?a.in:t);ref.setDate(1);save();render();
 };
 let atual=null;
 function editar(r){
   atual=r;$('rShift').value=r?.turno||$('shift').value;$('rIn').value=r?local(r.in):'';$('rOut').value=r?.out?local(r.out):'';
-  campo('rBrList','rBrAdd',r?r.br:data.cfg[$('rShift').value]);$('rNote').value=r?.note||'';$('rMsg').textContent='';$('rDel').hidden=!r;$('dRec').showModal();
+  campo('rBrList','rBrAdd',r?r.br:job()[$('rShift').value]);$('rNote').value=r?.note||'';$('rMsg').textContent='';$('rDel').hidden=!r;$('dRec').showModal();
 }
-$('rShift').onchange=()=>campo('rBrList','rBrAdd',data.cfg[$('rShift').value]);
+$('rShift').onchange=()=>campo('rBrList','rBrAdd',job()[$('rShift').value]);
 $('rSave').onclick=()=>{
   const i=new Date($('rIn').value).getTime(), o=$('rOut').value?new Date($('rOut').value).getTime():null, erro=t=>$('rMsg').textContent=t;
   if(!i)return erro('Informe a entrada.');
@@ -150,34 +174,64 @@ $('rSave').onclick=()=>{
   if(data.recs.some(r=>r!==atual&&i<(r.out??Date.now())&&(o??Date.now())>r.in))return erro('Este horário se sobrepõe a outro registro.');
   const br=ler('rBrList');if(br===null)return erro('Preencha o início e o fim de cada intervalo, com horários diferentes.');
   const novo={in:i,out:o,turno:$('rShift').value,br,note:$('rNote').value.trim()};
-  atual?Object.assign(atual,novo):data.recs.push({id:Date.now(),...novo});
+  atual?Object.assign(atual,novo):data.recs.push({id:Date.now(),job:job().id,...novo});
   ref=new Date(i);ref.setDate(1);save();$('dRec').close();render();
 };
 $('rDel').onclick=()=>{if(!confirm('Excluir este registro? Não dá para desfazer.'))return;data.recs=data.recs.filter(r=>r!==atual);save();$('dRec').close();render()};
 $('rCancel').onclick=()=>$('dRec').close();$('add').onclick=()=>editar(null);
 $('prev').onclick=()=>{ref.setMonth(ref.getMonth()-1);render()};$('next').onclick=()=>{ref.setMonth(ref.getMonth()+1);render()};
+const sfx=()=>data.jobs.length>1?'_'+job().nome.replace(/[^\p{L}\p{N}]+/gu,'-').replace(/^-|-$/g,''):'';
 function baixar(nome,texto,tipo){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([texto],{type:tipo}));a.download=nome;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
 $('csv').onclick=()=>{
   const L=doMes().filter(r=>r.out).reverse();if(!L.length)return alert('Não há registros concluídos neste mês.');
   const q=v=>`"${String(v).replace(/^[=+\-@]/,"'$&").replace(/"/g,'""')}"`;
   const linhas=[['Data','Turno','Entrada','Saída','Intervalos','Horas trabalhadas','Observação'],...L.map(r=>[local(r.in).slice(0,10),r.turno,hora(r.in),hora(r.out),r.br,`${Math.floor(minutos(r)/60)}:${p2(minutos(r)%60)}`,r.note])];
-  baixar(`ponto_${local(ref).slice(0,7)}.csv`,'\ufeff'+linhas.map(l=>l.map(q).join(',')).join('\r\n'),'text/csv');
+  baixar(`ponto_${local(ref).slice(0,7)}${sfx()}.csv`,'\ufeff'+linhas.map(l=>l.map(q).join(',')).join('\r\n'),'text/csv');
 };
-$('bCfg').onclick=()=>{$('cNome').value=data.cfg.nome||'';campo('cDiaList','cDiaAdd',data.cfg.dia);campo('cNoiteList','cNoiteAdd',data.cfg.noite);
-  const P=pay();$('pCur').value=P.cur;$('pRate').value=P.rate||'';$('pOt').value=P.otPct||'';$('pOtAfter').value=P.otAfter;$('pSat').value=P.satPct||'';$('pSun').value=P.sunPct||'';$('pBh').value=P.bonusH||'';$('pBm').value=P.bonusM||'';$('pNight').value=P.nightPct||'';$('pNF').value=P.nightFrom;$('pNT').value=P.nightTo;$('cMsg').textContent='';$('dCfg').showModal()};
+function abreAjustes(){
+  const J=job();$('cNome').value=data.cfg.nome||'';$('cJobNome').value=J.nome;$('jobLeg').textContent='Emprego: '+J.nome;$('jobDel').hidden=data.jobs.length<2;
+  campo('cDiaList','cDiaAdd',J.dia);campo('cNoiteList','cNoiteAdd',J.noite);
+  const P=pay();$('pCur').value=P.cur;$('pRate').value=P.rate||'';$('pOt').value=P.otPct||'';$('pOtAfter').value=P.otAfter;$('pSat').value=P.satPct||'';$('pSun').value=P.sunPct||'';$('pBh').value=P.bonusH||'';$('pBm').value=P.bonusM||'';$('pNight').value=P.nightPct||'';$('pNF').value=P.nightFrom;$('pNT').value=P.nightTo;$('pRegra').value=P.regra;
+  $('cMsg').textContent='';if(!$('dCfg').open)$('dCfg').showModal();
+}
+$('bCfg').onclick=abreAjustes;
 $('cCancel').onclick=()=>$('dCfg').close();
-$('cSave').onclick=()=>{const d=ler('cDiaList'), n=ler('cNoiteList');if(d===null||n===null)return $('cMsg').textContent='Preencha o início e o fim de cada intervalo, com horários diferentes.';const num=id=>{const v=$(id).value.trim();if(v==='')return 0;const x=Number(v);return Number.isFinite(x)&&x>=0?x:NaN};
-  const np={cur:$('pCur').value,rate:num('pRate'),otPct:num('pOt'),otAfter:$('pOtAfter').value.trim()===''?8:num('pOtAfter'),satPct:num('pSat'),sunPct:num('pSun'),bonusH:num('pBh'),bonusM:num('pBm'),nightPct:num('pNight'),nightFrom:$('pNF').value||'22:00',nightTo:$('pNT').value||'05:00'};
-  if(Object.values(np).some(v=>typeof v==='number'&&Number.isNaN(v)))return $('cMsg').textContent='Use apenas números iguais ou maiores que zero.';
-  if(np.otAfter<0.5||np.otAfter>24||[np.otPct,np.satPct,np.sunPct,np.nightPct].some(v=>v>500))return $('cMsg').textContent='Confira: a hora extra vale a partir de 0,5 a 24 horas por dia, e os adicionais vão até 500%.';
-  if(np.nightPct>0&&np.nightFrom===np.nightTo)return $('cMsg').textContent='O início e o fim do período noturno devem ser diferentes.';
-  data.cfg={...data.cfg,nome:$('cNome').value.trim().replace(/\s+/g,' '),dia:d,noite:n,pay:np};save();$('dCfg').close();render()};
+// valida o formulário e grava no emprego atual; devolve true se salvou
+function salvaAjustes(){
+  const msg=t=>{$('cMsg').textContent=t;return false};
+  const d=ler('cDiaList'), n=ler('cNoiteList');if(d===null||n===null)return msg('Preencha o início e o fim de cada intervalo, com horários diferentes.');
+  const num=id=>{const v=$(id).value.trim();if(v==='')return 0;const x=Number(v);return Number.isFinite(x)&&x>=0?x:NaN};
+  const np={cur:$('pCur').value,rate:num('pRate'),otPct:num('pOt'),otAfter:$('pOtAfter').value.trim()===''?8:num('pOtAfter'),satPct:num('pSat'),sunPct:num('pSun'),bonusH:num('pBh'),bonusM:num('pBm'),nightPct:num('pNight'),nightFrom:$('pNF').value||'22:00',nightTo:$('pNT').value||'05:00',regra:$('pRegra').value==='maior'?'maior':'soma'};
+  if(Object.values(np).some(v=>typeof v==='number'&&Number.isNaN(v)))return msg('Use apenas números iguais ou maiores que zero.');
+  if(np.otAfter<0.5||np.otAfter>24||[np.otPct,np.satPct,np.sunPct,np.nightPct].some(v=>v>500))return msg('Confira: a hora extra vale a partir de 0,5 a 24 horas por dia, e os adicionais vão até 500%.');
+  if(np.nightPct>0&&np.nightFrom===np.nightTo)return msg('O início e o fim do período noturno devem ser diferentes.');
+  const nomeJob=$('cJobNome').value.trim().replace(/\s+/g,' ')||job().nome;
+  if(data.jobs.some(j=>j.id!==job().id&&j.nome.toLowerCase()===nomeJob.toLowerCase()))return msg('Já existe um emprego com esse nome.');
+  Object.assign(job(),{nome:nomeJob,dia:d,noite:n,pay:np});
+  data.cfg.nome=$('cNome').value.trim().replace(/\s+/g,' ');
+  save();render();return true;
+}
+$('cSave').onclick=()=>{if(salvaAjustes())$('dCfg').close()};
+$('jobAdd').onclick=()=>{
+  if(!salvaAjustes())return;
+  let k=data.jobs.length+1;while(data.jobs.some(j=>j.nome===`Emprego ${k}`))k++;
+  const id=Math.max(...data.jobs.map(j=>j.id))+1;
+  data.jobs.push({id,nome:`Emprego ${k}`,dia:'',noite:'',pay:{}});data.cfg.job=id;save();render();abreAjustes();
+};
+$('jobDel').onclick=()=>{
+  const J=job();if(data.jobs.length<2)return;
+  const n=data.recs.filter(r=>r.job===J.id).length;
+  if(!confirm(`Excluir o emprego "${J.nome}" e os ${n} registro(s) dele? Não dá para desfazer.`))return;
+  data.recs=data.recs.filter(r=>r.job!==J.id);data.jobs=data.jobs.filter(j=>j.id!==J.id);data.cfg.job=data.jobs[0].id;
+  save();$('dCfg').close();render();
+};
 $('bkSave').onclick=()=>baixar(`ponto-backup_${local(Date.now()).slice(0,10)}.json`,JSON.stringify(data),'application/json');
 $('bkLoad').onclick=()=>$('bkFile').click();
 $('bkFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
   try{const d=JSON.parse(await f.text());
     if(!d.cfg||!Array.isArray(d.recs)||!d.recs.every(r=>Number.isFinite(r.in)&&(r.out===null||Number.isFinite(r.out))&&validas(r.br||'')))throw 0;
-    if(!confirm('Substituir todos os registros atuais pelos do backup?'))return;data=d;save();$('dCfg').close();render()}catch(err){alert('Arquivo de backup inválido.')}};
+    if(d.jobs!==undefined&&!(Array.isArray(d.jobs)&&d.jobs.length&&d.jobs.every(j=>j&&Number.isFinite(j.id)&&typeof j.nome==='string'&&validas(j.dia||'')&&validas(j.noite||''))))throw 0;
+    if(!confirm('Substituir todos os registros atuais pelos do backup?'))return;data=migra(d);save();$('dCfg').close();render()}catch(err){alert('Arquivo de backup inválido.')}};
 $('shift').value=new Date().getHours()>=5&&new Date().getHours()<17?'dia':'noite';
 // ===== PDF do mês: calendário com horários, totais, valores previstos e observações =====
 const DIAS_SEM=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
@@ -234,7 +288,7 @@ async function gerarPdfMes(){
   // cabeçalho
   const mesNome=ref.toLocaleDateString('pt-BR',{month:'long',year:'numeric'});
   T(x,'Cartão de ponto',PM,y+70,84,'700','#1c1b22');
-  T(x,mesNome.charAt(0).toUpperCase()+mesNome.slice(1),PM,y+140,52,'600','#6c3bff');
+  T(x,mesNome.charAt(0).toUpperCase()+mesNome.slice(1)+(data.jobs.length>1?' · '+job().nome:''),PM,y+140,52,'600','#6c3bff');
   T(x,'Gerado em '+new Date().toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'}),PW-PM,y+60,28,'400','#6b6880','right');
   y+=190;
   // cards em grade de 6 colunas
@@ -248,7 +302,7 @@ async function gerarPdfMes(){
     {r:'Horas extras',v:dur(ex),s:`acima de ${pc(P.otAfter)}h por dia`},{r:'Sábados',v:dur(sa)},{r:'Domingos',v:dur(su)},
     ...(P.nightPct>0?[{r:'Horas noturnas',v:dur(no),s:`${P.nightFrom} às ${P.nightTo}`}]:[])]);
   if(vals){
-    const it=[{r:'Previsto a receber',v:moeda(total),s:'estimativa do mês',span:2,forte:true}];
+    const it=[{r:'Previsto (bruto)',v:moeda(total),s:'antes dos descontos',span:2,forte:true}];
     if(P.rate>0)it.push({r:'Horas trabalhadas',v:moeda(cb),s:`${dur(totMin)} x valor da hora`});
     if(P.otPct>0)it.push({r:'Adicional hora extra',v:moeda(cot),s:`+${pc(P.otPct)}% · ${dur(ex)}`});
     if(P.satPct>0)it.push({r:'Adicional sábado',v:moeda(csa),s:`+${pc(P.satPct)}% · ${dur(sa)}`});
@@ -262,6 +316,7 @@ async function gerarPdfMes(){
     if(P.otPct>0)par.push(`extra +${pc(P.otPct)}% após ${pc(P.otAfter)}h/dia`);
     if(P.satPct>0)par.push(`sábado +${pc(P.satPct)}%`);if(P.sunPct>0)par.push(`domingo +${pc(P.sunPct)}%`);
     if(P.nightPct>0)par.push(`noturno +${pc(P.nightPct)}% (${P.nightFrom}–${P.nightTo})`);
+    if([P.otPct,P.satPct,P.sunPct,P.nightPct].filter(v=>v>0).length>1)par.push(P.regra==='maior'?'se coincidirem, vale o maior %':'se coincidirem, os % se somam');
     if(par.length){T(x,'Parâmetros: '+par.join(' · '),PM,y+14,26,'400','#6b6880','left',PW-2*PM);y+=54}
   }
   y+=10;
@@ -308,11 +363,11 @@ async function gerarPdfMes(){
     }
   }
   paginas.forEach((p,i)=>{
-    T(p.x,'Meu Ponto · valores estimados com base nos ajustes do app; confira com o holerite. Sábado e domingo valem pela data de entrada do turno.',PM,PH-60,24,'400','#8a879a','left',PW-2*PM-300);
+    T(p.x,'Meu Ponto · valores brutos (antes dos descontos) e estimados; confira com o holerite. Sábado e domingo valem pela data de entrada do turno.',PM,PH-60,24,'400','#8a879a','left',PW-2*PM-300);
     T(p.x,`Página ${i+1} de ${paginas.length}`,PW-PM,PH-60,24,'400','#8a879a','right');
   });
   const jpgs=[];for(const p of paginas)jpgs.push({blob:await new Promise(r=>p.c.toBlob(r,'image/jpeg',.92)),w:PW,h:PH});
-  baixar(`ponto_${local(ref).slice(0,7)}.pdf`,await montaPdf(jpgs),'application/pdf');
+  baixar(`ponto_${local(ref).slice(0,7)}${sfx()}.pdf`,await montaPdf(jpgs),'application/pdf');
   const t=document.createElement('canvas');t.width=900;t.height=Math.round(900*PH/PW);t.getContext('2d').drawImage(paginas[0].c,0,0,t.width,t.height);
   if($('pdfPrev')){$('pdfPrev').src=t.toDataURL('image/jpeg',.7);$('pdfPrev').hidden=false}
 }

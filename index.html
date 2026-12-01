@@ -20,15 +20,17 @@ fieldset{border:0;padding:0;margin:0 0 12px}legend{font-weight:600;padding:0}
 .iv{margin:6px 0}.iv input{margin:0}.iv .sp,.iv button{flex:0 0 44px}.iv button{padding:10px 0}.hd small{text-align:center}
 .r{text-align:right}#estBox{margin:0 0 10px}.note{font-size:.85rem;opacity:.75}
 .ic{padding:10px;line-height:0}.ic svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.jobs{overflow-x:auto;flex-wrap:nowrap}.jobs button{flex:0 0 auto}button[aria-pressed=true]{background:var(--ac);color:#fff;border-color:var(--ac)}
 [hidden]{display:none!important}
 </style></head><body><main>
 <div class="top"><div><small id="greet"></small><h1 id="title">Meu Ponto</h1></div><button class="s ic" id="bCfg" aria-label="Ajustes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
+<div class="row jobs" id="jobs" hidden></div>
 <p id="clock"></p><p class="c" id="status" role="status"></p>
 <label id="shiftBox">Turno<select id="shift"><option value="dia">Dia</option><option value="noite">Noite</option></select></label>
 <button id="punch"></button>
 <div class="row"><button class="s" id="prev" aria-label="Mês anterior">‹</button><b class="c" id="month"></b><button class="s" id="next" aria-label="Próximo mês">›</button></div>
 <div class="row"><div class="box">Horas no mês<b id="total"></b></div><div class="box">Dias trabalhados<b id="days"></b></div></div>
-<div class="box" id="estBox" hidden>Estimativa do mês<b id="est"></b><small id="estDet"></small></div>
+<div class="box" id="estBox" hidden>Estimativa bruta do mês<b id="est"></b><small id="estDet"></small><small>Valor bruto, antes dos descontos. O líquido a receber será menor.</small></div>
 <div id="list"></div>
 <div class="row"><button class="s" id="add">Adicionar manual</button><button class="s" id="csv">Exportar CSV</button></div>
 <div class="row"><button id="pdfBtn">PDF do mês</button></div>
@@ -39,6 +41,9 @@ fieldset{border:0;padding:0;margin:0 0 12px}legend{font-weight:600;padding:0}
 <fieldset><legend>Intervalos descontados</legend><div class="row iv hd"><small>Início</small><small>Fim</small><span class="sp"></span></div><div id="rBrList"></div><button type="button" class="s" id="rBrAdd">+ Adicionar intervalo</button></fieldset><label>Observação<input id="rNote" maxlength="80"></label><p id="rMsg" role="alert"></p>
 <div class="row"><button class="s" id="rCancel">Cancelar</button><button id="rSave">Salvar</button></div><div class="row"><button class="s" id="rDel">Excluir registro</button></div></dialog>
 <dialog id="dCfg"><label>Seu nome<input id="cNome" maxlength="30" autocomplete="off" placeholder="Como quer ser chamado"></label>
+<fieldset><legend id="jobLeg">Emprego</legend><label>Nome do emprego<input id="cJobNome" maxlength="30" autocomplete="off"></label>
+<div class="row"><button type="button" class="s" id="jobAdd">+ Adicionar outro emprego</button><button type="button" class="s" id="jobDel">Excluir este emprego</button></div>
+<p class="note">Cada emprego tem os próprios turnos, intervalos, valores e registros. Troque de emprego pelos botões no topo da tela inicial. Os campos abaixo valem para o emprego indicado acima.</p></fieldset>
 <b>Intervalos por turno</b><p>Informe o início e o fim de cada intervalo. Valem para os próximos registros. Pode passar da meia-noite, como 23:30 a 00:30.</p>
 <fieldset><legend>Turno do dia</legend><div class="row iv hd"><small>Início</small><small>Fim</small><span class="sp"></span></div><div id="cDiaList"></div><button type="button" class="s" id="cDiaAdd">+ Adicionar intervalo</button></fieldset><fieldset><legend>Turno da noite</legend><div class="row iv hd"><small>Início</small><small>Fim</small><span class="sp"></span></div><div id="cNoiteList"></div><button type="button" class="s" id="cNoiteAdd">+ Adicionar intervalo</button></fieldset><fieldset><legend>Valores e adicionais</legend>
 <label>Moeda<select id="pCur"><option value="JPY">Iene (¥)</option><option value="BRL">Real (R$)</option></select></label>
@@ -47,9 +52,10 @@ fieldset{border:0;padding:0;margin:0 0 12px}legend{font-weight:600;padding:0}
 <div class="row"><label>Sábado (adicional %)<input type="number" id="pSat" min="0" step="any" inputmode="decimal"></label><label>Domingo (adicional %)<input type="number" id="pSun" min="0" step="any" inputmode="decimal"></label></div>
 <div class="row"><label>Noturno (adicional %)<input type="number" id="pNight" min="0" step="any" inputmode="decimal"></label></div>
 <div class="row"><label>Período noturno: das<input type="time" id="pNF"></label><label>até<input type="time" id="pNT"></label></div>
+<label>Quando mais de um adicional coincide (ex.: hora extra no sábado)<select id="pRegra"><option value="soma">Somar os percentuais</option><option value="maior">Usar só o maior percentual</option></select></label>
 <div class="row"><label>Bônus por hora<input type="number" id="pBh" min="0" step="any" inputmode="decimal"></label><label>Bônus mensal<input type="number" id="pBm" min="0" step="any" inputmode="decimal"></label></div>
-<p class="note">Campos vazios valem zero. A hora extra vale para as horas acima do limite diário. Sábado e domingo valem para todas as horas do turno, pela data de entrada. O adicional noturno vale para as horas trabalhadas dentro do período, sem contar os intervalos. Quando mais de um adicional coincide, os percentuais se somam. O bônus por hora vale para todas as horas trabalhadas, e o mensal entra uma vez por mês com registros. É uma estimativa: confira com o seu holerite.</p></fieldset>
+<p class="note">Campos vazios valem zero. A hora extra vale para as horas acima do limite diário. Sábado e domingo valem para todas as horas do turno, pela data de entrada. O adicional noturno vale para as horas trabalhadas dentro do período, sem contar os intervalos. Quando mais de um adicional coincide, vale a regra escolhida acima. O bônus por hora vale para todas as horas trabalhadas, e o mensal entra uma vez por mês com registros. Os valores calculados são <b>brutos</b>, antes dos descontos; o líquido a receber será menor. É uma estimativa: confira com o seu holerite.</p></fieldset>
 <p id="cMsg" role="alert"></p>
 <div class="row"><button class="s" id="cCancel">Cancelar</button><button id="cSave">Salvar</button></div>
-<div class="row"><button class="s" id="bkSave">Fazer backup</button><button class="s" id="bkLoad">Restaurar</button></div><input type="file" id="bkFile" accept=".json,application/json" hidden><p class="note">Versão 8</p></dialog>
-<script src="app.js?v=8"></script></body></html>
+<div class="row"><button class="s" id="bkSave">Fazer backup</button><button class="s" id="bkLoad">Restaurar</button></div><input type="file" id="bkFile" accept=".json,application/json" hidden><p class="note">Versão 9</p></dialog>
+<script src="app.js?v=9"></script></body></html>
