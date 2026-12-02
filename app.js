@@ -67,11 +67,11 @@ function ler(listId){
 // valores e adicionais (estimativa; as configurações valem para todos os meses)
 const PAYDEF={cur:'JPY',rate:0,otPct:0,otAfter:8,satPct:0,sunPct:0,bonusH:0,bonusM:0,nightPct:0,nightFrom:'22:00',nightTo:'05:00',regra:'soma'};
 const pay=()=>({...PAYDEF,...(job().pay||{})});
-const moeda=v=>{const P=pay(), d=P.cur==='BRL'?2:0;return (P.cur==='BRL'?'R$ ':'¥')+v.toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d})};
+const moeda=(v,cur=pay().cur)=>{const d=cur==='BRL'?2:0;return (cur==='BRL'?'R$ ':'¥')+v.toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d})};
 const ativo=P=>P.rate>0||P.bonusH>0||P.bonusM>0;
 // minutos dentro do período noturno (só horas trabalhadas, sem os intervalos)
-function noturnoEm(T,r){
-  const P=pay();if(!(P.nightPct>0)||!T.length)return 0;
+function noturnoEm(T,r,P=pay()){
+  if(!(P.nightPct>0)||!T.length)return 0;
   const[fh,fm]=P.nightFrom.split(':').map(Number),[th,tm]=P.nightTo.split(':').map(Number), fim=T[T.length-1][1];
   let tot=0;const d=new Date(r.in);d.setHours(0,0,0,0);d.setDate(d.getDate()-1);
   for(;d.getTime()<=fim;d.setDate(d.getDate()+1)){
@@ -82,8 +82,8 @@ function noturnoEm(T,r){
   return Math.round(tot/60000);
 }
 // separa o trabalhado em normal e extra (as horas depois do limite diário são as últimas do turno)
-function partes(r){
-  const lim=Math.round(pay().otAfter*60)*60000, nor=[], ext=[];let acc=0;
+function partes(r,P=pay()){
+  const lim=Math.round(P.otAfter*60)*60000, nor=[], ext=[];let acc=0;
   for(const[i,j]of trechos(r)){
     const falta=lim-acc;
     if(falta<=0)ext.push([i,j]);else if(j-i<=falta)nor.push([i,j]);else{nor.push([i,i+falta]);ext.push([i+falta,j])}
@@ -91,9 +91,9 @@ function partes(r){
   }
   return{nor,ext};
 }
-function ganho(r){
-  const P=pay(), dow=new Date(r.in).getDay(), dia=dow===6?P.satPct:dow===0?P.sunPct:0, {nor,ext}=partes(r);
-  const mn=soma(nor), mx=soma(ext), m=mn+mx, nN=noturnoEm(nor,r), nE=noturnoEm(ext,r), k=P.rate/60;
+function ganho(r,P=pay()){
+  const dow=new Date(r.in).getDay(), dia=dow===6?P.satPct:dow===0?P.sunPct:0, {nor,ext}=partes(r,P);
+  const mn=soma(nor), mx=soma(ext), m=mn+mx, nN=noturnoEm(nor,r,P), nE=noturnoEm(ext,r,P), k=P.rate/60;
   const parts={base:k*m,ot:0,fds:0,noite:0,bh:P.bonusH*m/60};
   // quatro grupos de minutos: (normal ou extra) x (fora ou dentro do período noturno)
   for(const[min,ex,nt]of[[mn-nN,false,false],[nN,false,true],[mx-nE,true,false],[nE,true,true]]){
@@ -135,8 +135,9 @@ function chipsEmprego(){
 function render(){
   saudacao();chipsEmprego();
   const a=aberto(), mj=data.jobs.length>1, nomeJob=r=>data.jobs.find(j=>j.id===r.job)?.nome||'';
+  alertaJornada(a,mj&&a?nomeJob(a):'');
   $('punch').textContent=a?'Registrar saída'+(mj&&a.job!==job().id?` · ${nomeJob(a)}`:''):'Registrar entrada';$('punch').className=a?'out':'';$('shiftBox').hidden=!!a;
-  if(salva)$('status').textContent=a?`Entrada: ${dataCurta(a.in)} às ${hora(a.in)}${mj?` (${nomeJob(a)})`:''}. Trabalhado: ${dur(minutos(a,Math.max(a.in,agora())))}${Date.now()-a.in>16*36e5?'. Aberto há mais de 16 h: confira a saída.':''}`:'Nenhum ponto em andamento.';
+  if(salva)$('status').textContent=a?`Entrada: ${dataCurta(a.in)} às ${hora(a.in)}${mj?` (${nomeJob(a)})`:''}. Trabalhado: ${dur(minutos(a,Math.max(a.in,agora())))}`:'Nenhum ponto em andamento.';
   const L=doMes(), fechados=L.filter(r=>r.out);
   $('month').textContent=ref.toLocaleDateString('pt-BR',{month:'long',year:'numeric'});
   $('total').textContent=dur(fechados.reduce((s,r)=>s+minutos(r),0));
@@ -192,6 +193,7 @@ function abreAjustes(){
   const J=job();$('cNome').value=data.cfg.nome||'';$('cJobNome').value=J.nome;$('jobLeg').textContent='Emprego: '+J.nome;$('jobDel').hidden=data.jobs.length<2;
   campo('cDiaList','cDiaAdd',J.dia);campo('cNoiteList','cNoiteAdd',J.noite);
   const P=pay();$('pCur').value=P.cur;$('pRate').value=P.rate||'';$('pOt').value=P.otPct||'';$('pOtAfter').value=P.otAfter;$('pSat').value=P.satPct||'';$('pSun').value=P.sunPct||'';$('pBh').value=P.bonusH||'';$('pBm').value=P.bonusM||'';$('pNight').value=P.nightPct||'';$('pNF').value=P.nightFrom;$('pNT').value=P.nightTo;$('pRegra').value=P.regra;
+  $('cAlerta').value=data.cfg.alertaH??12;$('aTema').value=data.cfg.tema||'auto';$('aFonte').value=String(data.cfg.fonte||100);desenhaCores();
   $('cMsg').textContent='';if(!$('dCfg').open)$('dCfg').showModal();
 }
 $('bCfg').onclick=abreAjustes;
@@ -207,9 +209,11 @@ function salvaAjustes(){
   if(np.nightPct>0&&np.nightFrom===np.nightTo)return msg('O início e o fim do período noturno devem ser diferentes.');
   const nomeJob=$('cJobNome').value.trim().replace(/\s+/g,' ')||job().nome;
   if(data.jobs.some(j=>j.id!==job().id&&j.nome.toLowerCase()===nomeJob.toLowerCase()))return msg('Já existe um emprego com esse nome.');
+  const al=$('cAlerta').value.trim()===''?12:Number($('cAlerta').value);
+  if(!Number.isFinite(al)||al<0||al>24)return msg('O aviso de ponto aberto aceita de 0 a 24 horas (0 desliga).');
   Object.assign(job(),{nome:nomeJob,dia:d,noite:n,pay:np});
   data.cfg.nome=$('cNome').value.trim().replace(/\s+/g,' ');
-  save();render();return true;
+  data.cfg.alertaH=al;save();render();return true;
 }
 $('cSave').onclick=()=>{if(salvaAjustes())$('dCfg').close()};
 $('jobAdd').onclick=()=>{
@@ -247,12 +251,12 @@ function T(x,s,px,py,tam,peso,cor,al,maxW){
 function rr(x,a,b,w,h,r){x.beginPath();x.moveTo(a+r,b);x.arcTo(a+w,b,a+w,b+h,r);x.arcTo(a+w,b+h,a,b+h,r);x.arcTo(a,b+h,a,b,r);x.arcTo(a,b,a+w,b,r);x.closePath()}
 function quebra(x,s,max){const L=[];let l='';for(const p of s.split(/\s+/)){const t=l?l+' '+p:p;if(x.measureText(t).width>max&&l){L.push(l);l=p}else l=t}if(l)L.push(l);return L}
 function cartao(x,px,py,w,h,rot,val,sub,forte){
-  x.fillStyle=forte?'#6c3bff':'#f3f0ff';rr(x,px,py,w,h,24);x.fill();
-  T(x,rot,px+24,py+46,28,'500',forte?'#e6deff':'#6b6880','left',w-48);
+  x.fillStyle=forte?ACENTO():ACENTO()+'1f';rr(x,px,py,w,h,24);x.fill();
+  T(x,rot,px+24,py+46,28,'500',forte?'#ffffffd9':'#6b6880','left',w-48);
   let tam=forte?72:60;x.font=`700 ${tam}px ${FONTE}`;
   while(tam>28&&x.measureText(val).width>w-48){tam-=4;x.font=`700 ${tam}px ${FONTE}`}
   T(x,val,px+24,py+118,tam,'700',forte?'#fff':'#1c1b22');
-  if(sub)T(x,sub,px+24,py+160,24,'400',forte?'#e6deff':'#6b6880','left',w-48);
+  if(sub)T(x,sub,px+24,py+160,24,'400',forte?'#ffffffd9':'#6b6880','left',w-48);
 }
 async function montaPdf(jpgs){
   const enc=new TextEncoder(), parts=[], offs=[];let len=0;
@@ -288,7 +292,7 @@ async function gerarPdfMes(){
   // cabeçalho
   const mesNome=ref.toLocaleDateString('pt-BR',{month:'long',year:'numeric'});
   T(x,'Cartão de ponto',PM,y+70,84,'700','#1c1b22');
-  T(x,mesNome.charAt(0).toUpperCase()+mesNome.slice(1)+(data.jobs.length>1?' · '+job().nome:''),PM,y+140,52,'600','#6c3bff');
+  T(x,mesNome.charAt(0).toUpperCase()+mesNome.slice(1)+(data.jobs.length>1?' · '+job().nome:''),PM,y+140,52,'600',ACENTO());
   T(x,'Gerado em '+new Date().toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'}),PW-PM,y+60,28,'400','#6b6880','right');
   y+=190;
   // cards em grade de 6 colunas
@@ -342,7 +346,7 @@ async function gerarPdfMes(){
       if(dois){T(x,dur(g.m)+(vals?' · '+moeda(g.valor):''),cx+14,ty,27,'500','#1c1b22','left',mw);ty+=50}
       else{
         T(x,dur(g.m)+(g.extra>0?` · extra ${dur(g.extra)}`:''),cx+14,ty,28,'500','#1c1b22','left',mw);ty+=40;
-        if(vals){T(x,moeda(g.valor),cx+14,ty,28,'700','#6c3bff','left',mw);ty+=40}
+        if(vals){T(x,moeda(g.valor),cx+14,ty,28,'700',ACENTO(),'left',mw);ty+=40}
       }
     }
     if(rs.length>2)T(x,`+${rs.length-2} registro(s)`,cx+14,cy+ch-48,22,'400','#6b6880','left',mw);
@@ -375,6 +379,116 @@ if($('pdfBtn'))$('pdfBtn').onclick=async()=>{const b=$('pdfBtn');b.disabled=true
   try{await gerarPdfMes()}catch(e){alert('Não consegui gerar o PDF.')}
   b.disabled=false;b.textContent='PDF do mês'};
 ['prev','next'].forEach(i=>$(i).addEventListener('click',()=>{if($('pdfPrev'))$('pdfPrev').hidden=true}));
+
+// ===== Aparência: tema, cor de destaque e tamanho da letra =====
+const CORES=[['Roxo','#6c3bff'],['Azul','#2563eb'],['Verde','#15803d'],['Laranja','#c2410c'],['Rosa','#be185d']];
+const ACENTO=()=>(getComputedStyle(document.documentElement).getPropertyValue('--ac')||'#6c3bff').trim();
+function aplicaTema(){
+  const c=data.cfg, r=document.documentElement;
+  if(c.tema==='light'||c.tema==='dark')r.dataset.theme=c.tema;else delete r.dataset.theme;
+  if(c.cor&&c.cor!=='#6c3bff')r.style.setProperty('--ac',c.cor);else r.style.removeProperty('--ac');
+  r.style.fontSize=({115:'115%',130:'130%'})[c.fonte]||'';
+  const m=document.querySelector('meta[name="theme-color"]');if(m)m.content=c.cor||'#6c3bff';
+}
+function desenhaCores(){
+  $('aCores').replaceChildren(...CORES.map(([nome,hex])=>{
+    const b=document.createElement('button');b.type='button';b.className='cor';b.style.background=hex;b.setAttribute('aria-label',nome);
+    b.setAttribute('aria-pressed',(data.cfg.cor||'#6c3bff')===hex);b.onclick=()=>{data.cfg.cor=hex;save();aplicaTema();desenhaCores()};return b}));
+}
+$('aTema').onchange=e=>{data.cfg.tema=e.target.value;save();aplicaTema()};
+$('aFonte').onchange=e=>{data.cfg.fonte=Number(e.target.value);save();aplicaTema()};
+// ===== Alerta de jornada não encerrada (aparece ao abrir o app) =====
+let dispensaAte=0;
+function alertaJornada(a,nomeEmp){
+  const el=$('alerta');if(!el)return;
+  const H=data.cfg.alertaH??12, h=a?(Date.now()-a.in)/36e5:0, mostra=!!a&&H>0&&h>=H&&Date.now()>dispensaAte;
+  el.hidden=!mostra;if(!mostra)return;
+  $('alertaTxt').textContent=`Seu ponto está aberto há ${dur(Math.floor(h*60))}, desde ${dataCurta(a.in)} às ${hora(a.in)}${nomeEmp?` (${nomeEmp})`:''}. Você esqueceu de registrar a saída?`;
+}
+$('alSair').onclick=()=>$('punch').click();
+$('alEd').onclick=()=>{const a=aberto();if(a)editar(a)};
+$('alDep').onclick=()=>{dispensaAte=Date.now()+36e5;render()};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)render()});
+// ===== Relatório de horas por período =====
+const payJ=j=>({...PAYDEF,...(j.pay||{})});
+const dataBR=d=>`${p2(d.getDate())}/${p2(d.getMonth()+1)}/${d.getFullYear()}`;
+const mesBR=k=>`${k.slice(5)}/${k.slice(0,4)}`;
+function periodoRel(){
+  const v=$('rpPer').value, hoje=new Date();hoje.setHours(0,0,0,0);let de,ate;
+  if(v==='mes'){de=new Date(ref.getFullYear(),ref.getMonth(),1);ate=new Date(ref.getFullYear(),ref.getMonth()+1,0)}
+  else if(v==='ano'){de=new Date(ref.getFullYear(),0,1);ate=new Date(ref.getFullYear(),11,31)}
+  else if(v==='custom'){de=new Date($('rpDe').value+'T00:00');ate=new Date($('rpAte').value+'T00:00')}
+  else{ate=hoje;de=new Date(hoje);de.setDate(de.getDate()-(Number(v)-1))}
+  return[de,ate];
+}
+function calcRel(){
+  const[de,ate]=periodoRel();if(isNaN(de)||isNaN(ate)||ate<de)return null;
+  const fim=new Date(ate);fim.setHours(23,59,59,999);
+  const blocos=($('rpEsc').value==='todos'?data.jobs:[job()]).map(j=>{
+    const P=payJ(j), meses={};
+    for(const r of data.recs){
+      if(r.job!==j.id||!r.out||r.in<de.getTime()||r.in>fim.getTime())continue;
+      const g=ganho(r,P), k=local(r.in).slice(0,7), m=meses[k]??={k,min:0,dias:new Set(),ex:0,no:0,sa:0,su:0,valor:P.bonusM};
+      m.min+=g.m;m.dias.add(local(r.in).slice(0,10));m.ex+=g.extra;m.no+=g.noturno;m.valor+=g.valor;if(g.dow===6)m.sa+=g.m;if(g.dow===0)m.su+=g.m;
+    }
+    const rows=Object.values(meses).sort((a,b)=>a.k.localeCompare(b.k)).map(m=>({...m,dias:m.dias.size}));
+    const tot=rows.reduce((t,m)=>({min:t.min+m.min,dias:t.dias+m.dias,ex:t.ex+m.ex,no:t.no+m.no,sa:t.sa+m.sa,su:t.su+m.su,valor:t.valor+m.valor}),{min:0,dias:0,ex:0,no:0,sa:0,su:0,valor:0});
+    return{j,P,rows,tot,val:ativo(P)};
+  });
+  return{de,ate,blocos};
+}
+const colunasRel=b=>[['Mês',m=>mesBR(m.k),1.3],['Horas',m=>dur(m.min),1.2],['Dias',m=>m.dias,.8],['Extras',m=>dur(m.ex),1.1],
+  ...(b.P.nightPct>0?[['Noturno',m=>dur(m.no),1.2]]:[]),['Sáb',m=>dur(m.sa),1.1],['Dom',m=>dur(m.su),1.1],...(b.val?[['Bruto',m=>moeda(m.valor,b.P.cur),1.8]]:[])];
+function tabelaRel(b){
+  const box=document.createElement('div'), cols=colunasRel(b), tb=document.createElement('table');
+  const h=document.createElement('b');h.textContent=b.j.nome;box.append(h);
+  const linha=(vals,tag,cls)=>{const tr=document.createElement('tr');if(cls)tr.className=cls;vals.forEach(v=>{const c=document.createElement(tag);c.textContent=v;tr.append(c)});tb.append(tr)};
+  linha(cols.map(c=>c[0]),'th');b.rows.forEach(m=>linha(cols.map(c=>c[1](m)),'td'));linha(cols.map((c,i)=>i?c[1](b.tot):'Total'),'td','tot');
+  const wrap=document.createElement('div');wrap.className='tbl';wrap.append(tb);box.append(wrap);return box;
+}
+function mostraRel(){
+  $('rpDatas').hidden=$('rpPer').value!=='custom';
+  const R=calcRel(), box=$('rpTab');
+  if(!R){box.textContent='Escolha as datas: o início não pode ser depois do fim.';return}
+  const com=R.blocos.filter(b=>b.rows.length);
+  if(!com.length){box.textContent='Sem registros concluídos neste período.';$('rpNota').textContent='';return}
+  box.replaceChildren(...com.map(tabelaRel));
+  $('rpNota').textContent=com.some(b=>b.val)?'Valores brutos (antes dos descontos) e estimados com os ajustes atuais de cada emprego.':'';
+}
+['rpPer','rpEsc','rpDe','rpAte'].forEach(i=>$(i).onchange=mostraRel);
+$('bRel').onclick=()=>{
+  const ini=new Date(ref.getFullYear(),ref.getMonth(),1), fim=new Date(ref.getFullYear(),ref.getMonth()+1,0);
+  $('rpDe').value=local(ini).slice(0,10);$('rpAte').value=local(fim).slice(0,10);$('rpPer').value='mes';$('rpEsc').value='atual';
+  $('rpEscBox').hidden=data.jobs.length<2;mostraRel();$('dRel').showModal();
+};
+$('rpFecha').onclick=()=>$('dRel').close();
+$('rpCsv').onclick=()=>{
+  const R=calcRel();if(!R||!R.blocos.some(b=>b.rows.length))return alert('Não há registros neste período.');
+  const q=v=>`"${String(v).replace(/^[=+\-@]/,"'$&").replace(/"/g,'""')}"`, hm=m=>`${Math.floor(m/60)}:${p2(m%60)}`, L=[['Emprego','Mês','Horas','Dias','Extras','Noturnas','Sábado','Domingo','Previsto bruto','Moeda']];
+  for(const b of R.blocos)for(const m of b.rows)L.push([b.j.nome,mesBR(m.k),hm(m.min),m.dias,hm(m.ex),hm(m.no),hm(m.sa),hm(m.su),b.val?Math.round(m.valor*100)/100:'',b.val?b.P.cur:'']);
+  baixar(`relatorio_${local(R.de).slice(0,10)}_${local(R.ate).slice(0,10)}.csv`,'\ufeff'+L.map(l=>l.map(q).join(',')).join('\r\n'),'text/csv');
+};
+$('rpPdf').onclick=async()=>{
+  const R=calcRel(), com=R&&R.blocos.filter(b=>b.rows.length);if(!com||!com.length)return alert('Não há registros neste período.');
+  const paginas=[novaPagina()];let x=paginas[0].x, y=PM;
+  const garante=h=>{if(y+h>PH-PM-70){const p=novaPagina();paginas.push(p);x=p.x;y=PM}};
+  T(x,'Relatório de horas',PM,y+70,84,'700','#1c1b22');T(x,`${dataBR(R.de)} a ${dataBR(R.ate)}`,PM,y+140,48,'600',ACENTO());
+  if(data.cfg.nome)T(x,data.cfg.nome,PW-PM,y+60,36,'500','#6b6880','right');
+  y+=210;
+  for(const b of com){
+    const cols=colunasRel(b), W=PW-2*PM, soma=cols.reduce((s,c)=>s+c[2],0);
+    garante(64*4+80);T(x,b.j.nome,PM,y+44,44,'700','#1c1b22');y+=72;
+    const linha=(vals,forte,fundo)=>{garante(64);if(fundo){x.fillStyle=fundo;x.fillRect(PM,y,W,64)}let cx=PM;
+      cols.forEach((c,i)=>{const w=W*c[2]/soma;T(x,String(vals[i]),i?cx+w-16:cx+16,y+44,32,forte?'700':'400','#1c1b22',i?'right':'left',w-32);cx+=w});y+=64};
+    linha(cols.map(c=>c[0]),true,'#ece9f7');
+    com.length&&b.rows.forEach(m=>linha(cols.map(c=>c[1](m)),false,null));
+    linha(cols.map((c,i)=>i?c[1](b.tot):'Total'),true,ACENTO()+'1f');y+=60;
+  }
+  paginas.forEach((p,i)=>{T(p.x,'Meu Ponto · valores brutos (antes dos descontos) e estimados; confira com o holerite.',PM,PH-60,24,'400','#8a879a','left',PW-2*PM-300);T(p.x,`Página ${i+1} de ${paginas.length}`,PW-PM,PH-60,24,'400','#8a879a','right')});
+  const jpgs=[];for(const p of paginas)jpgs.push({blob:await new Promise(r=>p.c.toBlob(r,'image/jpeg',.92)),w:PW,h:PH});
+  baixar(`relatorio_${local(R.de).slice(0,10)}_${local(R.ate).slice(0,10)}.pdf`,await montaPdf(jpgs),'application/pdf');
+};
+aplicaTema();
 
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 tick();render();setInterval(tick,1000);setInterval(render,30000);

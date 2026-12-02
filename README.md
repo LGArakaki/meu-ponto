@@ -15,6 +15,9 @@ Cartão de ponto pessoal em formato de app (PWA): registre entrada e saída, des
 - **Mais de um emprego:** cada emprego tem os próprios turnos, intervalos, valores e registros, e você alterna entre eles com um toque
 - **Valores e adicionais:** valor da hora, hora extra, sábado, domingo, adicional noturno, bônus por hora e bônus mensal, sempre **brutos** (antes dos descontos)
 - **Regra dos adicionais:** escolha entre **somar** os percentuais ou usar **só o maior** quando mais de um adicional coincide
+- **Relatório de horas:** por mês, ano, últimos 7 ou 30 dias ou datas personalizadas, para um emprego ou todos, com tabela na tela, PDF e CSV
+- **Aviso de ponto aberto:** ao abrir o app, ele avisa se a saída não foi registrada depois do tempo que você definir
+- **Aparência:** tema claro, escuro ou automático, cor de destaque e tamanho da letra
 - **PDF do mês:** calendário com os horários de cada dia, totais, cards de valores previstos e observações
 - **Exportar CSV** do mês, que abre no Google Planilhas
 - **Backup e restauração** dos dados
@@ -27,13 +30,15 @@ Cartão de ponto pessoal em formato de app (PWA): registre entrada e saída, des
    - Para ter **outro emprego**, toque em **+ Adicionar outro emprego** nos Ajustes. Depois, troque de emprego pelos botões no topo da tela inicial.
 2. Na tela inicial, escolha o **turno** e toque em **Registrar entrada**. Ao terminar, toque em **Registrar saída**.
 3. Para corrigir ou incluir um dia, toque no registro na lista ou em **Adicionar manual**.
-4. Para gerar o relatório, use **PDF do mês** ou **Exportar CSV**. Use **‹ ›** para escolher outro mês.
+4. Para gerar o relatório, use **PDF do mês**, **Exportar CSV** ou **Relatório de horas**. Use **‹ ›** para escolher outro mês.
 
 ## Ajustes
 
 | Campo | Para que serve |
 |---|---|
 | Seu nome | Aparece no topo da tela inicial (vale para todos os empregos) |
+| Aviso de ponto aberto | Quantas horas de ponto aberto geram o aviso (padrão: 12; 0 desliga) |
+| Aparência | Tema, tamanho da letra e cor de destaque; a mudança vale na hora |
 | Emprego | Nome, adicionar outro emprego ou excluir o atual. Os campos abaixo valem para o emprego indicado |
 | Intervalos por turno | Início e fim de cada intervalo; vale para os próximos registros |
 | Moeda | Iene (¥) ou real (R$) |
@@ -56,6 +61,7 @@ Campos vazios valem zero.
 - **Os valores são brutos**, ou seja, antes de descontos como impostos e contribuições. O valor líquido que você recebe será menor.
 - **Mudou um valor nos Ajustes?** Todos os meses do emprego são recalculados com os valores atuais.
 - **Mais de um emprego:** a tela, o PDF e o CSV mostram um emprego por vez. Não é possível registrar dois empregos com horários que se sobrepõem.
+- **O aviso de ponto aberto aparece quando você abre o app.** Com o app fechado, o celular não recebe notificações.
 - **Ainda não estão incluídos:** feriado, folga e hora extra semanal.
 
 ## Instalação

@@ -6,7 +6,7 @@
 @media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#111015;--card:#1c1b22;--tx:#eeedf3;--ac:#7c52ff;color-scheme:dark}}
 :root[data-theme="dark"]{--bg:#111015;--card:#1c1b22;--tx:#eeedf3;--ac:#7c52ff;color-scheme:dark}
 :root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--tx);font:16px system-ui,sans-serif}main{max-width:560px;margin:auto;padding:16px}
+body{margin:0;background:var(--bg);color:var(--tx);font:1rem system-ui,sans-serif}main{max-width:560px;margin:auto;padding:16px}
 h1{font-size:1.35rem;margin:0;overflow-wrap:anywhere}.top{display:flex;justify-content:space-between;align-items:center}
 button{font:inherit;font-weight:600;border:0;border-radius:14px;padding:12px;background:var(--ac);color:#fff}button.s{background:var(--card);color:var(--tx);border:1px solid #8886}
 #clock{font-size:3.2rem;text-align:center;margin:22px 0 0;font-variant-numeric:tabular-nums}.c{text-align:center}
@@ -21,11 +21,15 @@ fieldset{border:0;padding:0;margin:0 0 12px}legend{font-weight:600;padding:0}
 .r{text-align:right}#estBox{margin:0 0 10px}.note{font-size:.85rem;opacity:.75}
 .ic{padding:10px;line-height:0}.ic svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .jobs{overflow-x:auto;flex-wrap:nowrap}.jobs button{flex:0 0 auto}button[aria-pressed=true]{background:var(--ac);color:#fff;border-color:var(--ac)}
+.alerta{border:2px solid #c2255c;margin:10px 0}.alerta b{display:block;margin-bottom:8px}.alerta>button{width:100%}
+.row button.cor{flex:0 0 44px;width:44px;height:44px;border-radius:50%;padding:0;border:3px solid transparent}.row button.cor[aria-pressed=true]{border-color:var(--tx);box-shadow:0 0 0 2px var(--bg)}
+.tbl{overflow-x:auto;margin:6px 0 12px}table{border-collapse:collapse;width:100%;font-size:.85rem}th,td{padding:6px 8px;text-align:right;white-space:nowrap;border-bottom:1px solid #8883}th:first-child,td:first-child{text-align:left}tr.tot td{font-weight:700}
 [hidden]{display:none!important}
 </style></head><body><main>
 <div class="top"><div><small id="greet"></small><h1 id="title">Meu Ponto</h1></div><button class="s ic" id="bCfg" aria-label="Ajustes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
 <div class="row jobs" id="jobs" hidden></div>
 <p id="clock"></p><p class="c" id="status" role="status"></p>
+<div class="box alerta" id="alerta" role="alert" hidden><b id="alertaTxt"></b><div class="row"><button id="alSair">Registrar saída agora</button><button class="s" id="alEd">Corrigir horário</button></div><button class="s" id="alDep">Lembrar depois (1 h)</button></div>
 <label id="shiftBox">Turno<select id="shift"><option value="dia">Dia</option><option value="noite">Noite</option></select></label>
 <button id="punch"></button>
 <div class="row"><button class="s" id="prev" aria-label="Mês anterior">‹</button><b class="c" id="month"></b><button class="s" id="next" aria-label="Próximo mês">›</button></div>
@@ -33,14 +37,24 @@ fieldset{border:0;padding:0;margin:0 0 12px}legend{font-weight:600;padding:0}
 <div class="box" id="estBox" hidden>Estimativa bruta do mês<b id="est"></b><small id="estDet"></small><small>Valor bruto, antes dos descontos. O líquido a receber será menor.</small></div>
 <div id="list"></div>
 <div class="row"><button class="s" id="add">Adicionar manual</button><button class="s" id="csv">Exportar CSV</button></div>
-<div class="row"><button id="pdfBtn">PDF do mês</button></div>
+<div class="row"><button id="pdfBtn">PDF do mês</button><button class="s" id="bRel">Relatório de horas</button></div>
 <img id="pdfPrev" alt="Prévia da primeira página do PDF" hidden style="width:100%;margin-top:6px;border:1px solid #8886;border-radius:8px">
 </main>
 <dialog id="dRec"><b>Registro</b><label>Turno<select id="rShift"><option value="dia">Dia</option><option value="noite">Noite</option></select></label>
 <label>Entrada<input type="datetime-local" id="rIn"></label><label>Saída (vazio se em andamento)<input type="datetime-local" id="rOut"></label>
 <fieldset><legend>Intervalos descontados</legend><div class="row iv hd"><small>Início</small><small>Fim</small><span class="sp"></span></div><div id="rBrList"></div><button type="button" class="s" id="rBrAdd">+ Adicionar intervalo</button></fieldset><label>Observação<input id="rNote" maxlength="80"></label><p id="rMsg" role="alert"></p>
 <div class="row"><button class="s" id="rCancel">Cancelar</button><button id="rSave">Salvar</button></div><div class="row"><button class="s" id="rDel">Excluir registro</button></div></dialog>
+<dialog id="dRel"><b>Relatório de horas</b>
+<label>Período<select id="rpPer"><option value="mes">Mês da tela</option><option value="7">Últimos 7 dias</option><option value="30">Últimos 30 dias</option><option value="ano">Ano da tela</option><option value="custom">Personalizado</option></select></label>
+<div class="row" id="rpDatas" hidden><label>De<input type="date" id="rpDe"></label><label>Até<input type="date" id="rpAte"></label></div>
+<label id="rpEscBox">Empregos<select id="rpEsc"><option value="atual">Só o emprego atual</option><option value="todos">Todos os empregos</option></select></label>
+<div id="rpTab"></div><p class="note" id="rpNota"></p>
+<div class="row"><button class="s" id="rpCsv">Baixar CSV</button><button id="rpPdf">Baixar PDF</button></div><div class="row"><button class="s" id="rpFecha">Fechar</button></div></dialog>
 <dialog id="dCfg"><label>Seu nome<input id="cNome" maxlength="30" autocomplete="off" placeholder="Como quer ser chamado"></label>
+<label>Avisar quando o ponto ficar aberto por mais de (horas; 0 desliga)<input type="number" id="cAlerta" min="0" max="24" step="any" inputmode="decimal"></label>
+<fieldset><legend>Aparência</legend><label>Tema<select id="aTema"><option value="auto">Automático (do celular)</option><option value="light">Claro</option><option value="dark">Escuro</option></select></label>
+<label>Tamanho da letra<select id="aFonte"><option value="100">Normal</option><option value="115">Grande</option><option value="130">Muito grande</option></select></label>
+<div class="row cores" id="aCores" role="group" aria-label="Cor de destaque"></div></fieldset>
 <fieldset><legend id="jobLeg">Emprego</legend><label>Nome do emprego<input id="cJobNome" maxlength="30" autocomplete="off"></label>
 <div class="row"><button type="button" class="s" id="jobAdd">+ Adicionar outro emprego</button><button type="button" class="s" id="jobDel">Excluir este emprego</button></div>
 <p class="note">Cada emprego tem os próprios turnos, intervalos, valores e registros. Troque de emprego pelos botões no topo da tela inicial. Os campos abaixo valem para o emprego indicado acima.</p></fieldset>
@@ -57,5 +71,5 @@ fieldset{border:0;padding:0;margin:0 0 12px}legend{font-weight:600;padding:0}
 <p class="note">Campos vazios valem zero. A hora extra vale para as horas acima do limite diário. Sábado e domingo valem para todas as horas do turno, pela data de entrada. O adicional noturno vale para as horas trabalhadas dentro do período, sem contar os intervalos. Quando mais de um adicional coincide, vale a regra escolhida acima. O bônus por hora vale para todas as horas trabalhadas, e o mensal entra uma vez por mês com registros. Os valores calculados são <b>brutos</b>, antes dos descontos; o líquido a receber será menor. É uma estimativa: confira com o seu holerite.</p></fieldset>
 <p id="cMsg" role="alert"></p>
 <div class="row"><button class="s" id="cCancel">Cancelar</button><button id="cSave">Salvar</button></div>
-<div class="row"><button class="s" id="bkSave">Fazer backup</button><button class="s" id="bkLoad">Restaurar</button></div><input type="file" id="bkFile" accept=".json,application/json" hidden><p class="note">Versão 9</p></dialog>
-<script src="app.js?v=9"></script></body></html>
+<div class="row"><button class="s" id="bkSave">Fazer backup</button><button class="s" id="bkLoad">Restaurar</button></div><input type="file" id="bkFile" accept=".json,application/json" hidden><p class="note">Versão 10</p></dialog>
+<script src="app.js?v=10"></script></body></html>
