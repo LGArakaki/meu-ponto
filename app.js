@@ -1,9 +1,9 @@
 const $=id=>document.getElementById(id), KEY='meu-ponto';
 addEventListener('error',e=>{const s=document.getElementById('status');if(s)s.textContent='Erro ao carregar: '+e.message});
-let data={cfg:{nome:'',job:1},jobs:[{id:1,nome:'Emprego 1',dia:'',noite:'',pay:{}}],recs:[]}, salva=true;
+let data={cfg:{nome:'',job:1},jobs:[{id:1,nome:'Emprego 1',dia:'',noite:'',pay:{}}],recs:[],pays:[]}, salva=true;
 // dados antigos (um único emprego) viram o "Emprego 1"
 function migra(d){
-  d.recs=Array.isArray(d.recs)?d.recs:[];
+  d.recs=Array.isArray(d.recs)?d.recs:[];d.pays=Array.isArray(d.pays)?d.pays:[];
   if(!Array.isArray(d.jobs)||!d.jobs.length){const c=d.cfg||{};d.jobs=[{id:1,nome:'Emprego 1',dia:c.dia||'',noite:c.noite||'',pay:c.pay||{}}];d.cfg={nome:c.nome||'',job:1}}
   d.cfg=d.cfg||{};
   if(!d.jobs.some(j=>j.id===d.cfg.job))d.cfg.job=d.jobs[0].id;
@@ -225,8 +225,8 @@ $('jobAdd').onclick=()=>{
 $('jobDel').onclick=()=>{
   const J=job();if(data.jobs.length<2)return;
   const n=data.recs.filter(r=>r.job===J.id).length;
-  if(!confirm(`Excluir o emprego "${J.nome}" e os ${n} registro(s) dele? Não dá para desfazer.`))return;
-  data.recs=data.recs.filter(r=>r.job!==J.id);data.jobs=data.jobs.filter(j=>j.id!==J.id);data.cfg.job=data.jobs[0].id;
+  if(!confirm(`Excluir o emprego "${J.nome}", os ${n} registro(s) e os pagamentos dele? Não dá para desfazer.`))return;
+  data.recs=data.recs.filter(r=>r.job!==J.id);data.pays=data.pays.filter(p=>p.job!==J.id);data.jobs=data.jobs.filter(j=>j.id!==J.id);data.cfg.job=data.jobs[0].id;
   save();$('dCfg').close();render();
 };
 $('bkSave').onclick=()=>baixar(`ponto-backup_${local(Date.now()).slice(0,10)}.json`,JSON.stringify(data),'application/json');
@@ -235,6 +235,7 @@ $('bkFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f
   try{const d=JSON.parse(await f.text());
     if(!d.cfg||!Array.isArray(d.recs)||!d.recs.every(r=>Number.isFinite(r.in)&&(r.out===null||Number.isFinite(r.out))&&validas(r.br||'')))throw 0;
     if(d.jobs!==undefined&&!(Array.isArray(d.jobs)&&d.jobs.length&&d.jobs.every(j=>j&&Number.isFinite(j.id)&&typeof j.nome==='string'&&validas(j.dia||'')&&validas(j.noite||''))))throw 0;
+    if(d.pays!==undefined&&!(Array.isArray(d.pays)&&d.pays.every(p=>p&&Number.isFinite(p.id)&&Number.isFinite(p.job)&&/^\d{4}-\d{2}$/.test(p.mes)&&Number.isFinite(p.liq)&&p.liq>=0)))throw 0;
     if(!confirm('Substituir todos os registros atuais pelos do backup?'))return;data=migra(d);save();$('dCfg').close();render()}catch(err){alert('Arquivo de backup inválido.')}};
 $('shift').value=new Date().getHours()>=5&&new Date().getHours()<17?'dia':'noite';
 // ===== PDF do mês: calendário com horários, totais, valores previstos e observações =====
@@ -489,6 +490,97 @@ $('rpPdf').onclick=async()=>{
   baixar(`relatorio_${local(R.de).slice(0,10)}_${local(R.ate).slice(0,10)}.pdf`,await montaPdf(jpgs),'application/pdf');
 };
 aplicaTema();
+
+// ===== Pagamentos recebidos (histórico) =====
+const svgEl=(t,a={},tx)=>{const e=document.createElementNS('http://www.w3.org/2000/svg',t);for(const k in a)e.setAttribute(k,a[k]);if(tx!==undefined)e.textContent=tx;return e};
+// previsto bruto do emprego num mês (null se não há registros ou valores configurados)
+function brutoMes(j,k){
+  const P=payJ(j);if(!ativo(P))return null;let v=0,n=0;
+  for(const r of data.recs){if(r.job!==j.id||!r.out||local(r.in).slice(0,7)!==k)continue;v+=ganho(r,P).valor;n++}
+  return n?v+P.bonusM:null;
+}
+let pagAtual=null;
+const pcTxt=n=>String(Math.round(n*10)/10).replace('.',',');
+function listaPagamentos(){
+  const j=job(), ps=data.pays.filter(p=>p.job===j.id).sort((a,b)=>(b.mes+(b.data||'')).localeCompare(a.mes+(a.data||'')));
+  $('pgTit').textContent='Pagamentos · '+j.nome;
+  const ano=String(ref.getFullYear()), doAno=ps.filter(p=>p.mes.startsWith(ano));
+  let prev=0,comPrev=0;for(const p of doAno){const b=brutoMes(j,p.mes);if(b!==null){prev+=b;comPrev+=p.liq}}
+  $('pgResumo').textContent=doAno.length?`Recebido em ${ano} (líquido): ${moeda(doAno.reduce((s,p)=>s+p.liq,0))}`+(prev>0?` · Previsto bruto nesses meses: ${moeda(prev)} · Diferença: ${moeda(prev-comPrev)}`:''):`Nenhum pagamento registrado em ${ano}.`;
+  $('pgLista').replaceChildren(...ps.map(p=>{
+    const b=document.createElement('button'), e=document.createElement('span'), d=document.createElement('span'), mk=t=>document.createElement(t);
+    const t1=mk('b'), s1=mk('small'), t2=mk('b'), s2=mk('small');b.className='item';d.className='r';
+    t1.textContent=mesBR(p.mes);s1.textContent=[p.data?`pago em ${p.data.split('-').reverse().join('/')}`:'',p.nota].filter(Boolean).join(' · ');e.append(t1,s1);
+    t2.textContent=moeda(p.liq);d.append(t2);
+    const br=brutoMes(j,p.mes);
+    if(br!==null){const dif=br-p.liq;s2.textContent=dif>=0?`bruto estimado ${moeda(br)} · descontos e ajustes ${moeda(dif)} (${pcTxt(br>0?dif/br*100:0)}%)`:`${moeda(-dif)} a mais que a estimativa bruta de ${moeda(br)}`;d.append(s2)}
+    b.append(e,d);b.onclick=()=>abrePag(p);return b}));
+  if(!ps.length)$('pgLista').textContent='Ainda não há pagamentos. Registre o que você recebeu para comparar com a estimativa.';
+}
+function abrePag(p){
+  pagAtual=p||null;$('pfMes').value=p?p.mes:local(ref).slice(0,7);$('pfData').value=p?.data||'';$('pfLiq').value=p?p.liq:'';$('pfNota').value=p?.nota||'';
+  $('pfMsg').textContent='';$('pfDel').hidden=!p;$('dPagF').showModal();
+}
+$('pfSave').onclick=()=>{
+  const mes=$('pfMes').value, liq=Number($('pfLiq').value), msg=t=>$('pfMsg').textContent=t;
+  if(!/^\d{4}-\d{2}$/.test(mes))return msg('Escolha o mês de referência.');
+  if($('pfLiq').value.trim()===''||!Number.isFinite(liq)||liq<=0)return msg('Informe o valor recebido, maior que zero.');
+  const novo={mes,data:$('pfData').value,liq,nota:$('pfNota').value.trim()};
+  pagAtual?Object.assign(pagAtual,novo):data.pays.push({id:Date.now(),job:job().id,...novo});
+  save();$('dPagF').close();listaPagamentos();
+};
+$('pfDel').onclick=()=>{if(!confirm('Excluir este pagamento?'))return;data.pays=data.pays.filter(p=>p!==pagAtual);save();$('dPagF').close();listaPagamentos()};
+$('pfCancel').onclick=()=>$('dPagF').close();
+$('bPag').onclick=()=>{listaPagamentos();$('dPag').showModal()};
+$('pgAdd').onclick=()=>abrePag(null);$('pgFecha').onclick=()=>$('dPag').close();
+// ===== Gráficos (SVG, sem bibliotecas) =====
+const nice=max=>{const raw=max/4, mag=10**Math.floor(Math.log10(raw)), f=raw/mag;return 4*mag*(f<=1?1:f<=2?2:f<=2.5?2.5:f<=5?5:10)};
+function grafico(titulo,rot,series,fmt,opc={}){
+  const W=300,H=200,ml=40,mr=6,mt=10,mb=26,pw=W-ml-mr,ph=H-mt-mb, max=Math.max(0,...series.flatMap(s=>s.v)), top=max>0?nice(max):4;
+  const svg=svgEl('svg',{viewBox:`0 0 ${W} ${H}`,role:'img','aria-label':titulo,style:'width:100%;height:auto'});
+  svg.append(svgEl('title',{},titulo));
+  for(let i=0;i<=4;i++){const y=mt+ph-ph*i/4;svg.append(svgEl('line',{x1:ml,x2:W-mr,y1:y,y2:y,class:'gl'}),svgEl('text',{x:ml-4,y:y+3,'text-anchor':'end'},fmt(top*i/4)))}
+  const n=rot.length, gw=pw/n, bw=Math.min(22,gw*.8/series.length);
+  rot.forEach((r,i)=>{
+    const x0=ml+gw*i+(gw-bw*series.length)/2;
+    series.forEach((s,k)=>{const v=s.v[i]||0, h=ph*v/top;if(h<=0)return;
+      const rc=svgEl('rect',{x:x0+bw*k,y:mt+ph-h,width:Math.max(1,bw-1),height:h,rx:1.5,class:'bar',style:`fill:${s.cor};opacity:${opc.fraco&&opc.fraco(i)?.5:1}`});
+      rc.append(svgEl('title',{},`${r}: ${fmt(v,true)}`));svg.append(rc)});
+    if(!opc.mostra||opc.mostra(i))svg.append(svgEl('text',{x:ml+gw*i+gw/2,y:H-mb+12,'text-anchor':'middle'},r));
+  });
+  return svg;
+}
+const meses12=()=>{const ks=[];for(let i=11;i>=0;i--){const d=new Date(ref.getFullYear(),ref.getMonth()-i,1);ks.push(`${d.getFullYear()}-${p2(d.getMonth()+1)}`)}return ks};
+const fmtH=(x,cheio)=>cheio?dur(Math.round(x*60)):`${String(Math.round(x*10)/10).replace('.',',')}h`;
+function mostraGrafico(){
+  const t=$('gfTipo').value, j=job(), P=pay(), box=$('gfSvg'), res=$('gfRes'), leg=$('gfLeg');
+  box.replaceChildren();leg.replaceChildren();res.textContent='';$('gfEmp').textContent=`Emprego: ${j.nome}`;
+  const fmtM=(v,cheio)=>cheio?moeda(v):(v>=1000?String(Math.round(v/100)/10).replace('.',',')+'k':String(Math.round(v)));
+  const legenda=ss=>ss.forEach(s=>{const sp=document.createElement('span'), i=document.createElement('i');i.style.background=s.cor;sp.className='lg';sp.append(i,s.nome);leg.append(sp)});
+  if(t==='dia'){
+    const n=new Date(ref.getFullYear(),ref.getMonth()+1,0).getDate(), v=Array(n).fill(0);
+    for(const r of doMes())if(r.out)v[new Date(r.in).getDate()-1]+=minutos(r)/60;
+    box.append(grafico('Horas por dia',v.map((_,i)=>String(i+1)),[{cor:'var(--ac)',v}],fmtH,{mostra:i=>i===0||(i+1)%5===0,fraco:i=>{const d=new Date(ref.getFullYear(),ref.getMonth(),i+1).getDay();return d===0||d===6}}));
+    res.textContent=`Total no mês: ${fmtH(v.reduce((a,b)=>a+b,0),true)} em ${v.filter(x=>x>0).length} dia(s). Barras mais claras: sábados e domingos; o turno conta no dia da entrada.`;
+    return;
+  }
+  const ks=meses12(), rot=ks.map(k=>new Date(+k.slice(0,4),+k.slice(5)-1,1).toLocaleDateString('pt-BR',{month:'short'}).replace('.','')), mostra=i=>i%2===(ks.length-1)%2, faixa=`${mesBR(ks[0])} a ${mesBR(ks[11])}`;
+  if(t==='mes'){
+    const mapa={};for(const r of data.recs)if(r.job===j.id&&r.out){const k=local(r.in).slice(0,7);mapa[k]=(mapa[k]||0)+minutos(r)/60}
+    const v=ks.map(k=>mapa[k]||0), com=v.filter(x=>x>0);
+    box.append(grafico('Horas por mês',rot,[{cor:'var(--ac)',v}],fmtH,{mostra}));
+    res.textContent=`${faixa}. Total: ${fmtH(v.reduce((a,b)=>a+b,0),true)}`+(com.length?` · Média dos meses com registro: ${fmtH(com.reduce((a,b)=>a+b,0)/com.length,true)}`:'');
+    return;
+  }
+  const prev=ks.map(k=>brutoMes(j,k)||0), rec=ks.map(k=>data.pays.filter(p=>p.job===j.id&&p.mes===k).reduce((s,p)=>s+p.liq,0));
+  if(!prev.some(Boolean)&&!rec.some(Boolean)){box.textContent='Sem valores para mostrar. Configure o valor da hora nos Ajustes ou registre pagamentos.';return}
+  const ss=[{nome:'Previsto (bruto)',cor:'var(--ac)',v:prev},{nome:'Recebido (líquido)',cor:'#f59e0b',v:rec}];
+  box.append(grafico(`Previsto (bruto) e recebido (líquido) em ${P.cur==='BRL'?'R$':'¥'}`,rot,ss,fmtM,{mostra}));legenda(ss);
+  res.textContent=`${faixa}. Previsto: ${moeda(prev.reduce((a,b)=>a+b,0))} · Recebido: ${moeda(rec.reduce((a,b)=>a+b,0))}`;
+}
+$('gfTipo').onchange=mostraGrafico;
+$('bGraf').onclick=()=>{$('gfTipo').value='dia';mostraGrafico();$('dGraf').showModal()};
+$('gfFecha').onclick=()=>$('dGraf').close();
 
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 tick();render();setInterval(tick,1000);setInterval(render,30000);

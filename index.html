@@ -24,6 +24,7 @@ fieldset{border:0;padding:0;margin:0 0 12px}legend{font-weight:600;padding:0}
 .alerta{border:2px solid #c2255c;margin:10px 0}.alerta b{display:block;margin-bottom:8px}.alerta>button{width:100%}
 .row button.cor{flex:0 0 44px;width:44px;height:44px;border-radius:50%;padding:0;border:3px solid transparent}.row button.cor[aria-pressed=true]{border-color:var(--tx);box-shadow:0 0 0 2px var(--bg)}
 .tbl{overflow-x:auto;margin:6px 0 12px}table{border-collapse:collapse;width:100%;font-size:.85rem}th,td{padding:6px 8px;text-align:right;white-space:nowrap;border-bottom:1px solid #8883}th:first-child,td:first-child{text-align:left}tr.tot td{font-weight:700}
+.graf{color:var(--tx)}.graf text{font-size:10px;fill:currentColor;opacity:.75}.graf .gl{stroke:currentColor;stroke-opacity:.2}.lg{margin-right:12px}.lg i{display:inline-block;width:10px;height:10px;margin-right:4px;border-radius:2px}
 [hidden]{display:none!important}
 </style></head><body><main>
 <div class="top"><div><small id="greet"></small><h1 id="title">Meu Ponto</h1></div><button class="s ic" id="bCfg" aria-label="Ajustes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
@@ -38,12 +39,20 @@ fieldset{border:0;padding:0;margin:0 0 12px}legend{font-weight:600;padding:0}
 <div id="list"></div>
 <div class="row"><button class="s" id="add">Adicionar manual</button><button class="s" id="csv">Exportar CSV</button></div>
 <div class="row"><button id="pdfBtn">PDF do mês</button><button class="s" id="bRel">Relatório de horas</button></div>
+<div class="row"><button class="s" id="bPag">Pagamentos</button><button class="s" id="bGraf">Gráficos</button></div>
 <img id="pdfPrev" alt="Prévia da primeira página do PDF" hidden style="width:100%;margin-top:6px;border:1px solid #8886;border-radius:8px">
 </main>
 <dialog id="dRec"><b>Registro</b><label>Turno<select id="rShift"><option value="dia">Dia</option><option value="noite">Noite</option></select></label>
 <label>Entrada<input type="datetime-local" id="rIn"></label><label>Saída (vazio se em andamento)<input type="datetime-local" id="rOut"></label>
 <fieldset><legend>Intervalos descontados</legend><div class="row iv hd"><small>Início</small><small>Fim</small><span class="sp"></span></div><div id="rBrList"></div><button type="button" class="s" id="rBrAdd">+ Adicionar intervalo</button></fieldset><label>Observação<input id="rNote" maxlength="80"></label><p id="rMsg" role="alert"></p>
 <div class="row"><button class="s" id="rCancel">Cancelar</button><button id="rSave">Salvar</button></div><div class="row"><button class="s" id="rDel">Excluir registro</button></div></dialog>
+<dialog id="dPag"><b id="pgTit">Pagamentos</b><p class="note">Registre o que você recebeu para comparar com a estimativa bruta. A diferença inclui descontos e outros ajustes; se a empresa paga por um período diferente do mês do calendário, a comparação pode não bater.</p>
+<div class="box" id="pgResumo"></div><div id="pgLista"></div><div class="row"><button id="pgAdd">+ Registrar pagamento</button></div><div class="row"><button class="s" id="pgFecha">Fechar</button></div></dialog>
+<dialog id="dPagF"><b>Pagamento recebido</b><label>Mês de referência (do trabalho)<input type="month" id="pfMes"></label><label>Data em que recebeu (opcional)<input type="date" id="pfData"></label>
+<label>Valor recebido (líquido)<input type="number" id="pfLiq" min="0" step="any" inputmode="decimal"></label><label>Observação<input id="pfNota" maxlength="80"></label><p id="pfMsg" role="alert"></p>
+<div class="row"><button class="s" id="pfCancel">Cancelar</button><button id="pfSave">Salvar</button></div><div class="row"><button class="s" id="pfDel">Excluir pagamento</button></div></dialog>
+<dialog id="dGraf"><b>Gráficos</b><p class="note" id="gfEmp"></p><label>Gráfico<select id="gfTipo"><option value="dia">Horas por dia (mês da tela)</option><option value="mes">Horas por mês (12 meses)</option><option value="val">Previsto × recebido (12 meses)</option></select></label>
+<div class="graf" id="gfSvg"></div><div class="note" id="gfLeg"></div><p id="gfRes"></p><div class="row"><button class="s" id="gfFecha">Fechar</button></div></dialog>
 <dialog id="dRel"><b>Relatório de horas</b>
 <label>Período<select id="rpPer"><option value="mes">Mês da tela</option><option value="7">Últimos 7 dias</option><option value="30">Últimos 30 dias</option><option value="ano">Ano da tela</option><option value="custom">Personalizado</option></select></label>
 <div class="row" id="rpDatas" hidden><label>De<input type="date" id="rpDe"></label><label>Até<input type="date" id="rpAte"></label></div>
@@ -71,5 +80,5 @@ fieldset{border:0;padding:0;margin:0 0 12px}legend{font-weight:600;padding:0}
 <p class="note">Campos vazios valem zero. A hora extra vale para as horas acima do limite diário. Sábado e domingo valem para todas as horas do turno, pela data de entrada. O adicional noturno vale para as horas trabalhadas dentro do período, sem contar os intervalos. Quando mais de um adicional coincide, vale a regra escolhida acima. O bônus por hora vale para todas as horas trabalhadas, e o mensal entra uma vez por mês com registros. Os valores calculados são <b>brutos</b>, antes dos descontos; o líquido a receber será menor. É uma estimativa: confira com o seu holerite.</p></fieldset>
 <p id="cMsg" role="alert"></p>
 <div class="row"><button class="s" id="cCancel">Cancelar</button><button id="cSave">Salvar</button></div>
-<div class="row"><button class="s" id="bkSave">Fazer backup</button><button class="s" id="bkLoad">Restaurar</button></div><input type="file" id="bkFile" accept=".json,application/json" hidden><p class="note">Versão 10</p></dialog>
-<script src="app.js?v=10"></script></body></html>
+<div class="row"><button class="s" id="bkSave">Fazer backup</button><button class="s" id="bkLoad">Restaurar</button></div><input type="file" id="bkFile" accept=".json,application/json" hidden><p class="note">Versão 11</p></dialog>
+<script src="app.js?v=11"></script></body></html>
