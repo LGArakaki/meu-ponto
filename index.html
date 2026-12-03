@@ -25,6 +25,7 @@ fieldset{border:0;padding:0;margin:0 0 12px}legend{font-weight:600;padding:0}
 .row button.cor{flex:0 0 44px;width:44px;height:44px;border-radius:50%;padding:0;border:3px solid transparent}.row button.cor[aria-pressed=true]{border-color:var(--tx);box-shadow:0 0 0 2px var(--bg)}
 .tbl{overflow-x:auto;margin:6px 0 12px}table{border-collapse:collapse;width:100%;font-size:.85rem}th,td{padding:6px 8px;text-align:right;white-space:nowrap;border-bottom:1px solid #8883}th:first-child,td:first-child{text-align:left}tr.tot td{font-weight:700}
 .graf{color:var(--tx)}.graf text{font-size:10px;fill:currentColor;opacity:.75}.graf .gl{stroke:currentColor;stroke-opacity:.2}.lg{margin-right:12px}.lg i{display:inline-block;width:10px;height:10px;margin-right:4px;border-radius:2px}
+.barra{height:12px;border-radius:6px;background:#8883;overflow:hidden;margin:8px 0}.barra i{display:block;height:100%;background:var(--ac);width:0}#metaLim.avisoL{color:#c2255c;font-weight:600;opacity:1}
 [hidden]{display:none!important}
 </style></head><body><main>
 <div class="top"><div><small id="greet"></small><h1 id="title">Meu Ponto</h1></div><button class="s ic" id="bCfg" aria-label="Ajustes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
@@ -34,8 +35,11 @@ fieldset{border:0;padding:0;margin:0 0 12px}legend{font-weight:600;padding:0}
 <label id="shiftBox">Turno<select id="shift"><option value="dia">Dia</option><option value="noite">Noite</option></select></label>
 <button id="punch"></button>
 <div class="row"><button class="s" id="prev" aria-label="Mês anterior">‹</button><b class="c" id="month"></b><button class="s" id="next" aria-label="Próximo mês">›</button></div>
+<small class="c" id="perTxt" hidden></small>
 <div class="row"><div class="box">Horas no mês<b id="total"></b></div><div class="box">Dias trabalhados<b id="days"></b></div></div>
 <div class="box" id="estBox" hidden>Estimativa bruta do mês<b id="est"></b><small id="estDet"></small><small>Valor bruto, antes dos descontos. O líquido a receber será menor.</small></div>
+<div class="box" id="metaBox" hidden><b id="metaTit"></b><div class="barra" id="metaBar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-label="Progresso da meta"><i id="metaFill"></i></div><small id="metaTxt"></small><small id="metaProj"></small><small id="metaLim"></small></div>
+<div class="box" id="fechBox" hidden><span id="fechTxt"></span><div class="row"><button class="s" id="fechBtn"></button></div></div>
 <div id="list"></div>
 <div class="row"><button class="s" id="add">Adicionar manual</button><button class="s" id="csv">Exportar CSV</button></div>
 <div class="row"><button id="pdfBtn">PDF do mês</button><button class="s" id="bRel">Relatório de horas</button></div>
@@ -65,6 +69,7 @@ fieldset{border:0;padding:0;margin:0 0 12px}legend{font-weight:600;padding:0}
 <label>Tamanho da letra<select id="aFonte"><option value="100">Normal</option><option value="115">Grande</option><option value="130">Muito grande</option></select></label>
 <div class="row cores" id="aCores" role="group" aria-label="Cor de destaque"></div></fieldset>
 <fieldset><legend id="jobLeg">Emprego</legend><label>Nome do emprego<input id="cJobNome" maxlength="30" autocomplete="off"></label>
+<label>Dia de fechamento do mês<select id="cFecha"></select></label><p class="note" id="cFechaTxt"></p>
 <div class="row"><button type="button" class="s" id="jobAdd">+ Adicionar outro emprego</button><button type="button" class="s" id="jobDel">Excluir este emprego</button></div>
 <p class="note">Cada emprego tem os próprios turnos, intervalos, valores e registros. Troque de emprego pelos botões no topo da tela inicial. Os campos abaixo valem para o emprego indicado acima.</p></fieldset>
 <b>Intervalos por turno</b><p>Informe o início e o fim de cada intervalo. Valem para os próximos registros. Pode passar da meia-noite, como 23:30 a 00:30.</p>
@@ -78,7 +83,11 @@ fieldset{border:0;padding:0;margin:0 0 12px}legend{font-weight:600;padding:0}
 <label>Quando mais de um adicional coincide (ex.: hora extra no sábado)<select id="pRegra"><option value="soma">Somar os percentuais</option><option value="maior">Usar só o maior percentual</option></select></label>
 <div class="row"><label>Bônus por hora<input type="number" id="pBh" min="0" step="any" inputmode="decimal"></label><label>Bônus mensal<input type="number" id="pBm" min="0" step="any" inputmode="decimal"></label></div>
 <p class="note">Campos vazios valem zero. A hora extra vale para as horas acima do limite diário. Sábado e domingo valem para todas as horas do turno, pela data de entrada. O adicional noturno vale para as horas trabalhadas dentro do período, sem contar os intervalos. Quando mais de um adicional coincide, vale a regra escolhida acima. O bônus por hora vale para todas as horas trabalhadas, e o mensal entra uma vez por mês com registros. Os valores calculados são <b>brutos</b>, antes dos descontos; o líquido a receber será menor. É uma estimativa: confira com o seu holerite.</p></fieldset>
+<fieldset><legend>Metas do mês</legend><label>Tipo de meta<select id="mTipo"><option value="none">Sem meta</option><option value="valor">Meta de valor bruto</option><option value="horas">Meta de horas</option></select></label>
+<label>Valor da meta (dinheiro ou horas)<input type="number" id="mValor" min="0" step="any" inputmode="decimal"></label>
+<label>Limite de horas no mês (opcional)<input type="number" id="mLimite" min="0" step="any" inputmode="decimal"></label>
+<p class="note">A meta e o limite valem para o emprego indicado acima e para cada período. A projeção é simples: supõe o mesmo ritmo dos dias já passados.</p></fieldset>
 <p id="cMsg" role="alert"></p>
 <div class="row"><button class="s" id="cCancel">Cancelar</button><button id="cSave">Salvar</button></div>
-<div class="row"><button class="s" id="bkSave">Fazer backup</button><button class="s" id="bkLoad">Restaurar</button></div><input type="file" id="bkFile" accept=".json,application/json" hidden><p class="note">Versão 11</p></dialog>
-<script src="app.js?v=11"></script></body></html>
+<div class="row"><button class="s" id="bkSave">Fazer backup</button><button class="s" id="bkLoad">Restaurar</button></div><input type="file" id="bkFile" accept=".json,application/json" hidden><p class="note">Versão 12</p></dialog>
+<script src="app.js?v=12"></script></body></html>

@@ -1,9 +1,9 @@
 const $=id=>document.getElementById(id), KEY='meu-ponto';
 addEventListener('error',e=>{const s=document.getElementById('status');if(s)s.textContent='Erro ao carregar: '+e.message});
-let data={cfg:{nome:'',job:1},jobs:[{id:1,nome:'Emprego 1',dia:'',noite:'',pay:{}}],recs:[],pays:[]}, salva=true;
+let data={cfg:{nome:'',job:1},jobs:[{id:1,nome:'Emprego 1',dia:'',noite:'',pay:{}}],recs:[],pays:[],fech:[]}, salva=true;
 // dados antigos (um único emprego) viram o "Emprego 1"
 function migra(d){
-  d.recs=Array.isArray(d.recs)?d.recs:[];d.pays=Array.isArray(d.pays)?d.pays:[];
+  d.recs=Array.isArray(d.recs)?d.recs:[];d.pays=Array.isArray(d.pays)?d.pays:[];d.fech=Array.isArray(d.fech)?d.fech:[];
   if(!Array.isArray(d.jobs)||!d.jobs.length){const c=d.cfg||{};d.jobs=[{id:1,nome:'Emprego 1',dia:c.dia||'',noite:c.noite||'',pay:c.pay||{}}];d.cfg={nome:c.nome||'',job:1}}
   d.cfg=d.cfg||{};
   if(!d.jobs.some(j=>j.id===d.cfg.job))d.cfg.job=d.jobs[0].id;
@@ -12,6 +12,20 @@ function migra(d){
 }
 try{data=migra(JSON.parse(localStorage.getItem(KEY))||data)}catch(e){salva=false}
 const job=()=>data.jobs.find(j=>j.id===data.cfg.job)||data.jobs[0];
+// o "mês" de cada emprego é um período que termina no dia de fechamento (0 = último dia do mês); o nome do período é o mês em que ele termina
+const ultimoDia=(a,m)=>new Date(a,m+1,0).getDate();
+const chaveAM=(a,m)=>{const d=new Date(a,m,1);return `${d.getFullYear()}-${p2(d.getMonth()+1)}`};
+function periodoDe(j,a,m){
+  const D=j.fecha||0, fd=(y,mm)=>D?Math.min(D,ultimoDia(y,mm)):ultimoDia(y,mm);
+  const f=new Date(a,m,fd(a,m),23,59,59,999), pm=new Date(a,m-1,1), fa=new Date(pm.getFullYear(),pm.getMonth(),fd(pm.getFullYear(),pm.getMonth()));
+  const ini=new Date(fa.getFullYear(),fa.getMonth(),fa.getDate()+1);
+  return{ini:ini.getTime(),fim:f.getTime(),key:chaveAM(a,m),dias:Math.round((f.getTime()-ini.getTime())/864e5)};
+}
+function chaveDe(j,ts){const d=new Date(ts), D=j.fecha||0;let m=d.getMonth();if(D&&d.getDate()>Math.min(D,ultimoDia(d.getFullYear(),m)))m++;return chaveAM(d.getFullYear(),m)}
+const refDe=(j,ts)=>{const k=chaveDe(j,ts);return new Date(+k.slice(0,4),+k.slice(5)-1,1)};
+const jobDe=r=>data.jobs.find(j=>j.id===r.job)||data.jobs[0];
+const fechadoDe=(j,k)=>data.fech.find(f=>f.job===j.id&&f.key===k);
+const payPeriodo=(j,k)=>({...PAYDEF,...((fechadoDe(j,k)||{}).pay||j.pay||{})});
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(data));salva=true}catch(e){salva=false;$('status').textContent='Atenção: não consegui salvar neste aparelho.'}};
 const p2=n=>String(n).padStart(2,'0');
 const local=t=>{const d=new Date(t);return `${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())}T${p2(d.getHours())}:${p2(d.getMinutes())}`};
@@ -66,7 +80,8 @@ function ler(listId){
 }
 // valores e adicionais (estimativa; as configurações valem para todos os meses)
 const PAYDEF={cur:'JPY',rate:0,otPct:0,otAfter:8,satPct:0,sunPct:0,bonusH:0,bonusM:0,nightPct:0,nightFrom:'22:00',nightTo:'05:00',regra:'soma'};
-const pay=()=>({...PAYDEF,...(job().pay||{})});
+const pay=()=>payPeriodo(job(),chaveAM(ref.getFullYear(),ref.getMonth()));
+const periodoAtual=()=>periodoDe(job(),ref.getFullYear(),ref.getMonth());
 const moeda=(v,cur=pay().cur)=>{const d=cur==='BRL'?2:0;return (cur==='BRL'?'R$ ':'¥')+v.toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d})};
 const ativo=P=>P.rate>0||P.bonusH>0||P.bonusM>0;
 // minutos dentro do período noturno (só horas trabalhadas, sem os intervalos)
@@ -116,9 +131,9 @@ function estimativa(fechados){
   if(P.otPct>0)det.push(`Extras ${dur(ex)}`);if(P.nightPct>0)det.push(`Noturno ${dur(no)}`);if(P.satPct>0)det.push(`Sáb ${dur(sa)}`);if(P.sunPct>0)det.push(`Dom ${dur(su)}`);if(P.bonusM>0)det.push(`Bônus mensal ${moeda(P.bonusM)}`);
   $('est').textContent=moeda(v);$('estDet').textContent=det.join(' · ');box.hidden=false;
 }
-let ref=new Date();ref.setDate(1);
+let ref=refDe(job(),Date.now());
 const aberto=()=>data.recs.find(r=>!r.out);
-const doMes=()=>data.recs.filter(r=>r.job===job().id&&local(r.in).slice(0,7)===local(ref).slice(0,7)).sort((a,b)=>b.in-a.in);
+const doMes=()=>{const P=periodoAtual();return data.recs.filter(r=>r.job===job().id&&r.in>=P.ini&&r.in<=P.fim).sort((a,b)=>b.in-a.in)};
 const dataCurta=t=>new Date(t).toLocaleDateString('pt-BR',{weekday:'short',day:'2-digit',month:'2-digit'});
 // saudação pelo relógio do celular: 5h–11h59 bom dia, 12h–17h59 boa tarde, o resto boa noite
 function saudacao(){
@@ -140,9 +155,10 @@ function render(){
   if(salva)$('status').textContent=a?`Entrada: ${dataCurta(a.in)} às ${hora(a.in)}${mj?` (${nomeJob(a)})`:''}. Trabalhado: ${dur(minutos(a,Math.max(a.in,agora())))}`:'Nenhum ponto em andamento.';
   const L=doMes(), fechados=L.filter(r=>r.out);
   $('month').textContent=ref.toLocaleDateString('pt-BR',{month:'long',year:'numeric'});
+  {const p=periodoAtual();$('perTxt').textContent=`Período: ${dataBR(new Date(p.ini))} a ${dataBR(new Date(p.fim))}`;$('perTxt').hidden=!job().fecha}
   $('total').textContent=dur(fechados.reduce((s,r)=>s+minutos(r),0));
   $('days').textContent=new Set(fechados.map(r=>local(r.in).slice(0,10))).size;
-  estimativa(fechados);
+  estimativa(fechados);painelFechamento(fechados);metaMes(fechados);
   $('list').replaceChildren(...L.map(r=>{
     const b=document.createElement('button');b.className='item';
     const e=document.createElement('span'), s=document.createElement('small'), t=document.createElement('b');
@@ -158,11 +174,13 @@ $('punch').onclick=()=>{
   const a=aberto(), t=agora();
   if(a){if(t-a.in>864e5){alert('Este ponto passou de 24 horas. Informe a saída correta.');return editar(a)}
     if(!confirm(`Registrar saída às ${hora(t)}?`))return;a.out=Math.max(t,a.in)}
-  else{const turno=$('shift').value;data.recs.push({id:Date.now(),in:t,out:null,turno,br:job()[turno],note:'',job:job().id})}
-  ref=new Date(a?a.in:t);ref.setDate(1);save();render();
+  else{if(fechadoDe(job(),chaveDe(job(),t))){alert('O período atual está fechado. Reabra o fechamento para registrar o ponto.');return}
+    const turno=$('shift').value;data.recs.push({id:Date.now(),in:t,out:null,turno,br:job()[turno],note:'',job:job().id})}
+  ref=refDe(a?jobDe(a):job(),a?a.in:t);save();render();
 };
 let atual=null;
 function editar(r){
+  if(r&&fechadoDe(jobDe(r),chaveDe(jobDe(r),r.in)))return alert('Este período está fechado. Reabra o fechamento para alterar este registro.');
   atual=r;$('rShift').value=r?.turno||$('shift').value;$('rIn').value=r?local(r.in):'';$('rOut').value=r?.out?local(r.out):'';
   campo('rBrList','rBrAdd',r?r.br:job()[$('rShift').value]);$('rNote').value=r?.note||'';$('rMsg').textContent='';$('rDel').hidden=!r;$('dRec').showModal();
 }
@@ -170,13 +188,14 @@ $('rShift').onchange=()=>campo('rBrList','rBrAdd',job()[$('rShift').value]);
 $('rSave').onclick=()=>{
   const i=new Date($('rIn').value).getTime(), o=$('rOut').value?new Date($('rOut').value).getTime():null, erro=t=>$('rMsg').textContent=t;
   if(!i)return erro('Informe a entrada.');
+  const jr=atual?jobDe(atual):job();if(fechadoDe(jr,chaveDe(jr,i)))return erro('Este período está fechado. Reabra o fechamento para incluir ou mudar registros nele.');
   if(o!==null&&(o<=i||o-i>864e5))return erro('A saída deve ser depois da entrada, em até 24 horas. No turno da noite, confira a data.');
   if(o===null&&(i>Date.now()||data.recs.some(r=>!r.out&&r!==atual)))return erro('Informe a saída. Só pode haver um ponto em andamento, sem entrada no futuro.');
   if(data.recs.some(r=>r!==atual&&i<(r.out??Date.now())&&(o??Date.now())>r.in))return erro('Este horário se sobrepõe a outro registro.');
   const br=ler('rBrList');if(br===null)return erro('Preencha o início e o fim de cada intervalo, com horários diferentes.');
   const novo={in:i,out:o,turno:$('rShift').value,br,note:$('rNote').value.trim()};
   atual?Object.assign(atual,novo):data.recs.push({id:Date.now(),job:job().id,...novo});
-  ref=new Date(i);ref.setDate(1);save();$('dRec').close();render();
+  ref=refDe(jr,i);save();$('dRec').close();render();
 };
 $('rDel').onclick=()=>{if(!confirm('Excluir este registro? Não dá para desfazer.'))return;data.recs=data.recs.filter(r=>r!==atual);save();$('dRec').close();render()};
 $('rCancel').onclick=()=>$('dRec').close();$('add').onclick=()=>editar(null);
@@ -192,7 +211,8 @@ $('csv').onclick=()=>{
 function abreAjustes(){
   const J=job();$('cNome').value=data.cfg.nome||'';$('cJobNome').value=J.nome;$('jobLeg').textContent='Emprego: '+J.nome;$('jobDel').hidden=data.jobs.length<2;
   campo('cDiaList','cDiaAdd',J.dia);campo('cNoiteList','cNoiteAdd',J.noite);
-  const P=pay();$('pCur').value=P.cur;$('pRate').value=P.rate||'';$('pOt').value=P.otPct||'';$('pOtAfter').value=P.otAfter;$('pSat').value=P.satPct||'';$('pSun').value=P.sunPct||'';$('pBh').value=P.bonusH||'';$('pBm').value=P.bonusM||'';$('pNight').value=P.nightPct||'';$('pNF').value=P.nightFrom;$('pNT').value=P.nightTo;$('pRegra').value=P.regra;
+  const P=payJ(J);$('pCur').value=P.cur;$('pRate').value=P.rate||'';$('pOt').value=P.otPct||'';$('pOtAfter').value=P.otAfter;$('pSat').value=P.satPct||'';$('pSun').value=P.sunPct||'';$('pBh').value=P.bonusH||'';$('pBm').value=P.bonusM||'';$('pNight').value=P.nightPct||'';$('pNF').value=P.nightFrom;$('pNT').value=P.nightTo;$('pRegra').value=P.regra;
+  $('cFecha').value=String(J.fecha||0);textoFecha();$('mTipo').value=(J.meta||{}).tipo||'none';$('mValor').value=(J.meta||{}).valor||'';$('mLimite').value=(J.meta||{}).limiteH||'';
   $('cAlerta').value=data.cfg.alertaH??12;$('aTema').value=data.cfg.tema||'auto';$('aFonte').value=String(data.cfg.fonte||100);desenhaCores();
   $('cMsg').textContent='';if(!$('dCfg').open)$('dCfg').showModal();
 }
@@ -211,7 +231,13 @@ function salvaAjustes(){
   if(data.jobs.some(j=>j.id!==job().id&&j.nome.toLowerCase()===nomeJob.toLowerCase()))return msg('Já existe um emprego com esse nome.');
   const al=$('cAlerta').value.trim()===''?12:Number($('cAlerta').value);
   if(!Number.isFinite(al)||al<0||al>24)return msg('O aviso de ponto aberto aceita de 0 a 24 horas (0 desliga).');
-  Object.assign(job(),{nome:nomeJob,dia:d,noite:n,pay:np});
+  const fecha=Number($('cFecha').value)||0, mt=$('mTipo').value, mv=$('mValor').value.trim()===''?0:Number($('mValor').value), ml=$('mLimite').value.trim()===''?0:Number($('mLimite').value);
+  if(![mv,ml].every(v=>Number.isFinite(v)&&v>=0))return msg('A meta e o limite aceitam apenas números iguais ou maiores que zero.');
+  if(mt!=='none'&&mv<=0)return msg('Informe o valor da meta ou escolha "Sem meta".');
+  if(ml>744)return msg('O limite de horas do mês não pode passar de 744 horas.');
+  if(fecha!==(job().fecha||0)&&data.fech.some(f=>f.job===job().id))return msg('Para mudar o dia de fechamento, reabra antes os períodos fechados deste emprego.');
+  const mudouFecha=fecha!==(job().fecha||0);
+  Object.assign(job(),{nome:nomeJob,dia:d,noite:n,pay:np,fecha,meta:{tipo:mt,valor:mv,limiteH:ml}});if(mudouFecha)ref=refDe(job(),Date.now());
   data.cfg.nome=$('cNome').value.trim().replace(/\s+/g,' ');
   data.cfg.alertaH=al;save();render();return true;
 }
@@ -225,8 +251,8 @@ $('jobAdd').onclick=()=>{
 $('jobDel').onclick=()=>{
   const J=job();if(data.jobs.length<2)return;
   const n=data.recs.filter(r=>r.job===J.id).length;
-  if(!confirm(`Excluir o emprego "${J.nome}", os ${n} registro(s) e os pagamentos dele? Não dá para desfazer.`))return;
-  data.recs=data.recs.filter(r=>r.job!==J.id);data.pays=data.pays.filter(p=>p.job!==J.id);data.jobs=data.jobs.filter(j=>j.id!==J.id);data.cfg.job=data.jobs[0].id;
+  if(!confirm(`Excluir o emprego "${J.nome}", os ${n} registro(s), os pagamentos e os fechamentos dele? Não dá para desfazer.`))return;
+  data.recs=data.recs.filter(r=>r.job!==J.id);data.pays=data.pays.filter(p=>p.job!==J.id);data.fech=data.fech.filter(f=>f.job!==J.id);data.jobs=data.jobs.filter(j=>j.id!==J.id);data.cfg.job=data.jobs[0].id;
   save();$('dCfg').close();render();
 };
 $('bkSave').onclick=()=>baixar(`ponto-backup_${local(Date.now()).slice(0,10)}.json`,JSON.stringify(data),'application/json');
@@ -236,6 +262,7 @@ $('bkFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f
     if(!d.cfg||!Array.isArray(d.recs)||!d.recs.every(r=>Number.isFinite(r.in)&&(r.out===null||Number.isFinite(r.out))&&validas(r.br||'')))throw 0;
     if(d.jobs!==undefined&&!(Array.isArray(d.jobs)&&d.jobs.length&&d.jobs.every(j=>j&&Number.isFinite(j.id)&&typeof j.nome==='string'&&validas(j.dia||'')&&validas(j.noite||''))))throw 0;
     if(d.pays!==undefined&&!(Array.isArray(d.pays)&&d.pays.every(p=>p&&Number.isFinite(p.id)&&Number.isFinite(p.job)&&/^\d{4}-\d{2}$/.test(p.mes)&&Number.isFinite(p.liq)&&p.liq>=0)))throw 0;
+    if(d.fech!==undefined&&!(Array.isArray(d.fech)&&d.fech.every(f=>f&&Number.isFinite(f.id)&&Number.isFinite(f.job)&&/^\d{4}-\d{2}$/.test(f.key)&&Number.isFinite(f.em)&&f.pay&&typeof f.pay==='object'&&f.tot&&Number.isFinite(f.tot.min))))throw 0;
     if(!confirm('Substituir todos os registros atuais pelos do backup?'))return;data=migra(d);save();$('dCfg').close();render()}catch(err){alert('Arquivo de backup inválido.')}};
 $('shift').value=new Date().getHours()>=5&&new Date().getHours()<17?'dia':'noite';
 // ===== PDF do mês: calendário com horários, totais, valores previstos e observações =====
@@ -279,7 +306,7 @@ async function montaPdf(jpgs){
 async function gerarPdfMes(){
   const P=pay(), L=doMes().slice().sort((a,b)=>a.in-b.in), fechados=L.filter(r=>r.out), vals=ativo(P)&&fechados.length>0;
   if(!L.length){alert('Não há registros neste mês.');return}
-  const ano=ref.getFullYear(), mes=ref.getMonth(), nDias=new Date(ano,mes+1,0).getDate(), prim=new Date(ano,mes,1).getDay(), linhas=Math.ceil((prim+nDias)/7);
+  const ano=ref.getFullYear(), mes=ref.getMonth(), per=periodoAtual(), ini=new Date(per.ini), nDias=per.dias, prim=ini.getDay(), linhas=Math.ceil((prim+nDias)/7), fch=fechadoDe(job(),per.key);
   // totais do mês, com as mesmas contas da tela
   let totMin=0,ex=0,sa=0,su=0,no=0,total=P.bonusM,cb=0,cot=0,csa=0,csu=0,cno=0,cbh=0;
   const dias=new Set(), G=new Map();
@@ -295,6 +322,7 @@ async function gerarPdfMes(){
   T(x,'Cartão de ponto',PM,y+70,84,'700','#1c1b22');
   T(x,mesNome.charAt(0).toUpperCase()+mesNome.slice(1)+(data.jobs.length>1?' · '+job().nome:''),PM,y+140,52,'600',ACENTO());
   T(x,'Gerado em '+new Date().toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'}),PW-PM,y+60,28,'400','#6b6880','right');
+  T(x,`Período ${dataBR(new Date(per.ini))} a ${dataBR(new Date(per.fim))}`+(fch?` · fechado em ${dataBR(new Date(fch.em))}`:''),PW-PM,y+110,28,'400','#6b6880','right');
   y+=190;
   // cards em grade de 6 colunas
   const grade=itens=>{
@@ -329,13 +357,13 @@ async function gerarPdfMes(){
   const cw=(PW-2*PM)/7, ch=300;
   for(let i=0;i<7;i++){x.fillStyle=i===0?'#ffd9e2':i===6?'#d9e8ff':'#ece9f7';x.fillRect(PM+i*cw,y,cw,56);T(x,DIAS_SEM[i],PM+i*cw+cw/2,y+40,32,'700','#1c1b22','center')}
   y+=56;const topo=y;
-  const porDia={};L.forEach(r=>{(porDia[new Date(r.in).getDate()]??=[]).push(r)});
+  const porDia={};L.forEach(r=>{const dd=new Date(r.in),k=Math.round((new Date(dd.getFullYear(),dd.getMonth(),dd.getDate()).getTime()-per.ini)/864e5);(porDia[k]??=[]).push(r)});
   for(let idx=0;idx<linhas*7;idx++){
-    const col=idx%7, d=idx-prim+1, cx=PM+col*cw, cy=topo+Math.floor(idx/7)*ch, vazio=d<1||d>nDias;
+    const col=idx%7, d=idx-prim, cx=PM+col*cw, cy=topo+Math.floor(idx/7)*ch, vazio=d<0||d>=nDias;
     x.fillStyle=vazio?'#f4f4f8':col===0?'#fff0f3':col===6?'#eef4ff':'#fff';x.fillRect(cx,cy,cw,ch);
     x.strokeStyle='#cfcfda';x.lineWidth=2;x.strokeRect(cx,cy,cw,ch);
     if(vazio)continue;
-    T(x,String(d),cx+14,cy+44,38,'700',col===0?'#c2255c':col===6?'#2f6fdc':'#1c1b22');
+    const dtc=new Date(ini.getFullYear(),ini.getMonth(),ini.getDate()+d);T(x,String(dtc.getDate())+((d===0||dtc.getDate()===1)?' '+dtc.toLocaleDateString('pt-BR',{month:'short'}).replace('.',''):''),cx+14,cy+44,38,'700',col===0?'#c2255c':col===6?'#2f6fdc':'#1c1b22');
     const rs=porDia[d]||[];if(!rs.length)continue;
     const mw=cw-28, dois=rs.length>1;
     T(x,[...new Set(rs.map(r=>r.turno==='noite'?'Noite':'Dia'))].join('/'),cx+cw-14,cy+40,24,'500','#6b6880','right');
@@ -426,15 +454,15 @@ function calcRel(){
   const[de,ate]=periodoRel();if(isNaN(de)||isNaN(ate)||ate<de)return null;
   const fim=new Date(ate);fim.setHours(23,59,59,999);
   const blocos=($('rpEsc').value==='todos'?data.jobs:[job()]).map(j=>{
-    const P=payJ(j), meses={};
+    const P=payJ(j), meses={}, v0=$('rpPer').value, a0=ref.getFullYear(), faixa=v0==='mes'?(q=>[q.ini,q.fim])(periodoDe(j,a0,ref.getMonth())):v0==='ano'?[periodoDe(j,a0,0).ini,periodoDe(j,a0,11).fim]:[de.getTime(),fim.getTime()];
     for(const r of data.recs){
-      if(r.job!==j.id||!r.out||r.in<de.getTime()||r.in>fim.getTime())continue;
-      const g=ganho(r,P), k=local(r.in).slice(0,7), m=meses[k]??={k,min:0,dias:new Set(),ex:0,no:0,sa:0,su:0,valor:P.bonusM};
+      if(r.job!==j.id||!r.out||r.in<faixa[0]||r.in>faixa[1])continue;
+      const k=chaveDe(j,r.in), PP=payPeriodo(j,k), g=ganho(r,PP), m=meses[k]??={k,min:0,dias:new Set(),ex:0,no:0,sa:0,su:0,valor:PP.bonusM};
       m.min+=g.m;m.dias.add(local(r.in).slice(0,10));m.ex+=g.extra;m.no+=g.noturno;m.valor+=g.valor;if(g.dow===6)m.sa+=g.m;if(g.dow===0)m.su+=g.m;
     }
     const rows=Object.values(meses).sort((a,b)=>a.k.localeCompare(b.k)).map(m=>({...m,dias:m.dias.size}));
     const tot=rows.reduce((t,m)=>({min:t.min+m.min,dias:t.dias+m.dias,ex:t.ex+m.ex,no:t.no+m.no,sa:t.sa+m.sa,su:t.su+m.su,valor:t.valor+m.valor}),{min:0,dias:0,ex:0,no:0,sa:0,su:0,valor:0});
-    return{j,P,rows,tot,val:ativo(P)};
+    return{j,P,rows,tot,val:ativo(P),faixa};
   });
   return{de,ate,blocos};
 }
@@ -442,7 +470,7 @@ const colunasRel=b=>[['Mês',m=>mesBR(m.k),1.3],['Horas',m=>dur(m.min),1.2],['Di
   ...(b.P.nightPct>0?[['Noturno',m=>dur(m.no),1.2]]:[]),['Sáb',m=>dur(m.sa),1.1],['Dom',m=>dur(m.su),1.1],...(b.val?[['Bruto',m=>moeda(m.valor,b.P.cur),1.8]]:[])];
 function tabelaRel(b){
   const box=document.createElement('div'), cols=colunasRel(b), tb=document.createElement('table');
-  const h=document.createElement('b');h.textContent=b.j.nome;box.append(h);
+  const h=document.createElement('b');h.textContent=`${b.j.nome} (${dataBR(new Date(b.faixa[0]))} a ${dataBR(new Date(b.faixa[1]))})`;box.append(h);
   const linha=(vals,tag,cls)=>{const tr=document.createElement('tr');if(cls)tr.className=cls;vals.forEach(v=>{const c=document.createElement(tag);c.textContent=v;tr.append(c)});tb.append(tr)};
   linha(cols.map(c=>c[0]),'th');b.rows.forEach(m=>linha(cols.map(c=>c[1](m)),'td'));linha(cols.map((c,i)=>i?c[1](b.tot):'Total'),'td','tot');
   const wrap=document.createElement('div');wrap.className='tbl';wrap.append(tb);box.append(wrap);return box;
@@ -473,12 +501,12 @@ $('rpPdf').onclick=async()=>{
   const R=calcRel(), com=R&&R.blocos.filter(b=>b.rows.length);if(!com||!com.length)return alert('Não há registros neste período.');
   const paginas=[novaPagina()];let x=paginas[0].x, y=PM;
   const garante=h=>{if(y+h>PH-PM-70){const p=novaPagina();paginas.push(p);x=p.x;y=PM}};
-  T(x,'Relatório de horas',PM,y+70,84,'700','#1c1b22');T(x,`${dataBR(R.de)} a ${dataBR(R.ate)}`,PM,y+140,48,'600',ACENTO());
+  T(x,'Relatório de horas',PM,y+70,84,'700','#1c1b22');T(x,com.length===1?`${dataBR(new Date(com[0].faixa[0]))} a ${dataBR(new Date(com[0].faixa[1]))}`:({mes:'Mês da tela',ano:'Ano da tela'})[$('rpPer').value]||`${dataBR(R.de)} a ${dataBR(R.ate)}`,PM,y+140,48,'600',ACENTO());
   if(data.cfg.nome)T(x,data.cfg.nome,PW-PM,y+60,36,'500','#6b6880','right');
   y+=210;
   for(const b of com){
     const cols=colunasRel(b), W=PW-2*PM, soma=cols.reduce((s,c)=>s+c[2],0);
-    garante(64*4+80);T(x,b.j.nome,PM,y+44,44,'700','#1c1b22');y+=72;
+    garante(64*4+80);T(x,`${b.j.nome} (${dataBR(new Date(b.faixa[0]))} a ${dataBR(new Date(b.faixa[1]))})`,PM,y+44,40,'700','#1c1b22');y+=72;
     const linha=(vals,forte,fundo)=>{garante(64);if(fundo){x.fillStyle=fundo;x.fillRect(PM,y,W,64)}let cx=PM;
       cols.forEach((c,i)=>{const w=W*c[2]/soma;T(x,String(vals[i]),i?cx+w-16:cx+16,y+44,32,forte?'700':'400','#1c1b22',i?'right':'left',w-32);cx+=w});y+=64};
     linha(cols.map(c=>c[0]),true,'#ece9f7');
@@ -495,8 +523,8 @@ aplicaTema();
 const svgEl=(t,a={},tx)=>{const e=document.createElementNS('http://www.w3.org/2000/svg',t);for(const k in a)e.setAttribute(k,a[k]);if(tx!==undefined)e.textContent=tx;return e};
 // previsto bruto do emprego num mês (null se não há registros ou valores configurados)
 function brutoMes(j,k){
-  const P=payJ(j);if(!ativo(P))return null;let v=0,n=0;
-  for(const r of data.recs){if(r.job!==j.id||!r.out||local(r.in).slice(0,7)!==k)continue;v+=ganho(r,P).valor;n++}
+  const P=payPeriodo(j,k);if(!ativo(P))return null;let v=0,n=0;
+  for(const r of data.recs){if(r.job!==j.id||!r.out||chaveDe(j,r.in)!==k)continue;v+=ganho(r,P).valor;n++}
   return n?v+P.bonusM:null;
 }
 let pagAtual=null;
@@ -558,15 +586,15 @@ function mostraGrafico(){
   const fmtM=(v,cheio)=>cheio?moeda(v):(v>=1000?String(Math.round(v/100)/10).replace('.',',')+'k':String(Math.round(v)));
   const legenda=ss=>ss.forEach(s=>{const sp=document.createElement('span'), i=document.createElement('i');i.style.background=s.cor;sp.className='lg';sp.append(i,s.nome);leg.append(sp)});
   if(t==='dia'){
-    const n=new Date(ref.getFullYear(),ref.getMonth()+1,0).getDate(), v=Array(n).fill(0);
-    for(const r of doMes())if(r.out)v[new Date(r.in).getDate()-1]+=minutos(r)/60;
-    box.append(grafico('Horas por dia',v.map((_,i)=>String(i+1)),[{cor:'var(--ac)',v}],fmtH,{mostra:i=>i===0||(i+1)%5===0,fraco:i=>{const d=new Date(ref.getFullYear(),ref.getMonth(),i+1).getDay();return d===0||d===6}}));
+    const per=periodoAtual(), n=per.dias, v=Array(n).fill(0), i0=new Date(per.ini), dd=i=>new Date(i0.getFullYear(),i0.getMonth(),i0.getDate()+i);
+    for(const r of doMes())if(r.out){const x=new Date(r.in);v[Math.round((new Date(x.getFullYear(),x.getMonth(),x.getDate()).getTime()-per.ini)/864e5)]+=minutos(r)/60}
+    box.append(grafico('Horas por dia',v.map((_,i)=>String(dd(i).getDate())),[{cor:'var(--ac)',v}],fmtH,{mostra:i=>i===0||(i+1)%5===0,fraco:i=>{const d=dd(i).getDay();return d===0||d===6}}));
     res.textContent=`Total no mês: ${fmtH(v.reduce((a,b)=>a+b,0),true)} em ${v.filter(x=>x>0).length} dia(s). Barras mais claras: sábados e domingos; o turno conta no dia da entrada.`;
     return;
   }
   const ks=meses12(), rot=ks.map(k=>new Date(+k.slice(0,4),+k.slice(5)-1,1).toLocaleDateString('pt-BR',{month:'short'}).replace('.','')), mostra=i=>i%2===(ks.length-1)%2, faixa=`${mesBR(ks[0])} a ${mesBR(ks[11])}`;
   if(t==='mes'){
-    const mapa={};for(const r of data.recs)if(r.job===j.id&&r.out){const k=local(r.in).slice(0,7);mapa[k]=(mapa[k]||0)+minutos(r)/60}
+    const mapa={};for(const r of data.recs)if(r.job===j.id&&r.out){const k=chaveDe(j,r.in);mapa[k]=(mapa[k]||0)+minutos(r)/60}
     const v=ks.map(k=>mapa[k]||0), com=v.filter(x=>x>0);
     box.append(grafico('Horas por mês',rot,[{cor:'var(--ac)',v}],fmtH,{mostra}));
     res.textContent=`${faixa}. Total: ${fmtH(v.reduce((a,b)=>a+b,0),true)}`+(com.length?` · Média dos meses com registro: ${fmtH(com.reduce((a,b)=>a+b,0)/com.length,true)}`:'');
@@ -581,6 +609,59 @@ function mostraGrafico(){
 $('gfTipo').onchange=mostraGrafico;
 $('bGraf').onclick=()=>{$('gfTipo').value='dia';mostraGrafico();$('dGraf').showModal()};
 $('gfFecha').onclick=()=>$('dGraf').close();
+
+// ===== Fechamento mensal: congela valores e trava registros do período =====
+function painelFechamento(fechados){
+  const box=$('fechBox');if(!box)return;
+  const j=job(), per=periodoAtual(), f=fechadoDe(j,per.key), hoje=new Date();hoje.setHours(0,0,0,0);
+  const fimDia=new Date(per.fim);fimDia.setHours(0,0,0,0);
+  const abertos=data.recs.some(r=>r.job===j.id&&!r.out&&r.in>=per.ini&&r.in<=per.fim);
+  box.hidden=false;$('fechBtn').hidden=false;$('fechBtn').disabled=false;
+  if(f){$('fechTxt').textContent=`Período fechado em ${dataBR(new Date(f.em))}: ${dur(f.tot.min)} trabalhadas`+(ativo(pay())?`, ${moeda(f.tot.valor)} bruto`:'')+'. Registros e valores estão travados.';$('fechBtn').textContent='Reabrir período';return}
+  if(!fechados.length&&!abertos){box.hidden=true;return}
+  if(hoje<fimDia){$('fechTxt').textContent=`O fechamento fica disponível a partir de ${dataBR(fimDia)}, o último dia do período.`;$('fechBtn').hidden=true;return}
+  $('fechTxt').textContent=abertos?'Há um ponto em aberto neste período. Registre a saída para poder fechar.':'Fechar o período congela os valores e trava os registros dele.';
+  $('fechBtn').textContent='Fechar período';$('fechBtn').disabled=abertos;
+}
+$('fechBtn').onclick=()=>{
+  const j=job(), per=periodoAtual(), f=fechadoDe(j,per.key);
+  if(f){if(!confirm('Reabrir este período? Os registros poderão ser alterados e os valores voltarão a ser calculados com os ajustes atuais.'))return;data.fech=data.fech.filter(x=>x!==f);save();render();return}
+  const P=pay(), L=doMes().filter(r=>r.out), dias=new Set();let min=0,ex=0,no=0,sa=0,su=0,valor=P.bonusM;
+  for(const r of L){const g=ganho(r,P);min+=g.m;ex+=g.extra;no+=g.noturno;valor+=g.valor;dias.add(local(r.in).slice(0,10));if(g.dow===6)sa+=g.m;if(g.dow===0)su+=g.m}
+  if(!confirm(`Fechar o período de ${dataBR(new Date(per.ini))} a ${dataBR(new Date(per.fim))}? ${dur(min)} trabalhadas`+(ativo(P)?`, ${moeda(valor)} bruto`:'')+'. Os valores ficam congelados com os ajustes de hoje, e os registros do período não poderão ser alterados até você reabrir.'))return;
+  data.fech.push({id:Date.now(),job:j.id,key:per.key,em:Date.now(),pay:{...P},tot:{min,dias:dias.size,ex,no,sa,su,valor:ativo(P)?valor:0}});
+  save();render();
+};
+// ===== Metas do mês e limite de horas =====
+function metaMes(fechados){
+  const box=$('metaBox');if(!box)return;
+  const J=job(), M=J.meta||{}, P=pay(), per=periodoAtual(), fechado=!!fechadoDe(J,per.key);
+  const okMeta=(M.tipo==='valor'&&M.valor>0&&ativo(P))||(M.tipo==='horas'&&M.valor>0), lim=M.limiteH>0;
+  if(!okMeta&&!lim){box.hidden=true;return}
+  let min=0,valor=fechados.length?P.bonusM:0;for(const r of fechados){min+=minutos(r);valor+=ganho(r,P).valor}
+  const hoje=new Date();hoje.setHours(0,0,0,0);
+  const dec=Math.floor((hoje.getTime()-per.ini)/864e5)+1, proj=!fechado&&fechados.length>0&&Date.now()>=per.ini&&Date.now()<=per.fim&&dec>=3&&dec<per.dias;
+  const projMin=proj?min/dec*per.dias:null, projVal=proj?P.bonusM+(valor-P.bonusM)/dec*per.dias:null;
+  const horas=M.tipo==='horas', atual=horas?min/60:valor, alvo=okMeta?M.valor:M.limiteH, base=okMeta?atual:min/60;
+  const f=v=>horas||!okMeta?fmtH(v,true):moeda(v), pct=Math.min(100,base/alvo*100);
+  box.hidden=false;
+  $('metaTit').textContent=okMeta?`Meta do mês: ${f(alvo)}`:`Limite de horas do mês: ${fmtH(alvo,true)}`;
+  $('metaFill').style.width=pct+'%';$('metaBar').setAttribute('aria-valuenow',Math.round(pct));
+  $('metaTxt').textContent=`${f(base)} de ${f(alvo)} (${pcTxt(base/alvo*100)}%)`;
+  const p=horas?projMin/60:projVal;
+  $('metaProj').textContent=okMeta&&proj?`No ritmo atual (projeção simples), deve chegar a ${f(p)}`+(p>=alvo?', atingindo a meta.':`, ${f(alvo-p)} abaixo da meta.`):'';
+  const L=$('metaLim');L.className='';L.textContent='';
+  if(lim){
+    const usado=min/60;
+    if(usado>M.limiteH){L.textContent=`Atenção: você passou do limite de horas do mês (${fmtH(usado,true)} de ${fmtH(M.limiteH,true)}).`;L.className='avisoL'}
+    else if(usado>=M.limiteH*.9){L.textContent=`Perto do limite de horas do mês: ${fmtH(usado,true)} de ${fmtH(M.limiteH,true)}.`;L.className='avisoL'}
+    else if(proj&&projMin/60>M.limiteH){L.textContent='No ritmo atual, você passaria do limite de horas do mês.';L.className='avisoL'}
+  }
+}
+// ===== Ajustes: dia de fechamento =====
+$('cFecha').replaceChildren(...[0,...Array.from({length:28},(_,i)=>i+1)].map(d=>new Option(d?`Dia ${d}`:'Último dia do mês',d)));
+function textoFecha(){const D=Number($('cFecha').value);$('cFechaTxt').textContent=D?`O período de cada mês termina no dia ${D}. Exemplo: o período de novembro vai de ${p2(D+1)}/10 a ${p2(D)}/11.`:'O período de cada mês vai do dia 1 ao último dia do mês.'}
+$('cFecha').onchange=textoFecha;
 
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 tick();render();setInterval(tick,1000);setInterval(render,30000);

@@ -16,6 +16,11 @@ Cartão de ponto pessoal em formato de app (PWA): registre entrada e saída, des
 - **Valores e adicionais:** valor da hora, hora extra, sábado, domingo, adicional noturno, bônus por hora e bônus mensal, sempre **brutos** (antes dos descontos)
 - **Regra dos adicionais:** escolha entre **somar** os percentuais ou usar **só o maior** quando mais de um adicional coincide
 - **Relatório de horas:** por mês, ano, últimos 7 ou 30 dias ou datas personalizadas, para um emprego ou todos, com tabela na tela, PDF e CSV
+- **Dia de fechamento por emprego:** o “mês” de cada emprego pode terminar em qualquer dia (por exemplo, dia 20), e o calendário, os totais e os relatórios seguem esse período
+- **Fechamento mensal:** congela os valores do período e trava os registros dele, até você reabrir
+- **Metas:** meta de valor bruto ou de horas, com barra de progresso, projeção simples e limite de horas do mês
+- **Histórico de pagamentos:** registre o que você recebeu em cada mês e compare com a estimativa bruta
+- **Gráficos:** horas por dia, horas por mês e previsto × recebido nos últimos 12 meses
 - **Aviso de ponto aberto:** ao abrir o app, ele avisa se a saída não foi registrada depois do tempo que você definir
 - **Aparência:** tema claro, escuro ou automático, cor de destaque e tamanho da letra
 - **PDF do mês:** calendário com os horários de cada dia, totais, cards de valores previstos e observações
@@ -31,12 +36,15 @@ Cartão de ponto pessoal em formato de app (PWA): registre entrada e saída, des
 2. Na tela inicial, escolha o **turno** e toque em **Registrar entrada**. Ao terminar, toque em **Registrar saída**.
 3. Para corrigir ou incluir um dia, toque no registro na lista ou em **Adicionar manual**.
 4. Para gerar o relatório, use **PDF do mês**, **Exportar CSV** ou **Relatório de horas**. Use **‹ ›** para escolher outro mês.
+5. Em **Pagamentos**, registre o valor líquido que recebeu. Em **Gráficos**, acompanhe horas e valores.
 
 ## Ajustes
 
 | Campo | Para que serve |
 |---|---|
 | Seu nome | Aparece no topo da tela inicial (vale para todos os empregos) |
+| Dia de fechamento do mês | Último dia do mês ou um dia de 1 a 28. O período de cada mês termina nesse dia (exemplo: dia 20 → o período de novembro vai de 21/10 a 20/11) |
+| Metas do mês | Tipo (valor bruto ou horas), valor da meta e limite de horas no mês (opcional) |
 | Aviso de ponto aberto | Quantas horas de ponto aberto geram o aviso (padrão: 12; 0 desliga) |
 | Aparência | Tema, tamanho da letra e cor de destaque; a mudança vale na hora |
 | Emprego | Nome, adicionar outro emprego ou excluir o atual. Os campos abaixo valem para o emprego indicado |
@@ -61,7 +69,11 @@ Campos vazios valem zero.
 - **Os valores são brutos**, ou seja, antes de descontos como impostos e contribuições. O valor líquido que você recebe será menor.
 - **Mudou um valor nos Ajustes?** Todos os meses do emprego são recalculados com os valores atuais.
 - **Mais de um emprego:** a tela, o PDF e o CSV mostram um emprego por vez. Não é possível registrar dois empregos com horários que se sobrepõem.
+- **Períodos:** o período recebe o nome do mês em que termina. O turno pertence ao período do dia da entrada. Para mudar o dia de fechamento, não pode haver períodos fechados no emprego.
+- **Fechamento:** fica disponível a partir do último dia do período e só se não houver ponto em aberto. Fechar guarda os ajustes daquela época; reabrir volta a usar os ajustes atuais.
+- **Metas:** a projeção supõe o mesmo ritmo dos dias já passados e só aparece depois do 3º dia do período.
 - **O aviso de ponto aberto aparece quando você abre o app.** Com o app fechado, o celular não recebe notificações.
+- **Pagamentos:** a diferença entre o bruto estimado e o valor recebido inclui descontos e outros ajustes. Se a empresa paga por um período diferente do mês do calendário, a comparação pode não bater.
 - **Ainda não estão incluídos:** feriado, folga e hora extra semanal.
 
 ## Instalação
@@ -73,7 +85,7 @@ Campos vazios valem zero.
 
 Os registros ficam **somente no seu aparelho**. O app não envia dados para servidores. Dados de versões anteriores são passados automaticamente para o primeiro emprego.
 
-- O **backup** é um arquivo `.json` **sem senha**: guarde-o em local seguro. Ele contém seus registros, nome, empregos, intervalos e valores. Backups antigos (de um único emprego) também podem ser restaurados.
+- O **backup** é um arquivo `.json` **sem senha**: guarde-o em local seguro. Ele contém seus registros, pagamentos, fechamentos, metas, nome, empregos, intervalos e valores. Backups antigos (de um único emprego) também podem ser restaurados.
 - O **PDF do mês** mostra os valores e o seu valor da hora. Compartilhe com cuidado.
 - **Restaurar um backup substitui todos os registros atuais.**
 - Este app e o **Meu Scanner** usam o mesmo endereço principal (`lgarakaki.github.io`). **Apagar os dados do site no navegador pode apagar os dados dos dois apps.** Faça backup antes.
