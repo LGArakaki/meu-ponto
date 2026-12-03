@@ -404,9 +404,9 @@ async function gerarPdfMes(){
   const t=document.createElement('canvas');t.width=900;t.height=Math.round(900*PH/PW);t.getContext('2d').drawImage(paginas[0].c,0,0,t.width,t.height);
   if($('pdfPrev')){$('pdfPrev').src=t.toDataURL('image/jpeg',.7);$('pdfPrev').hidden=false}
 }
-if($('pdfBtn'))$('pdfBtn').onclick=async()=>{const b=$('pdfBtn');b.disabled=true;b.textContent='Gerando…';
+if($('pdfBtn'))$('pdfBtn').onclick=async()=>{const b=$('pdfBtn'), tx=b.querySelector('span');b.disabled=true;tx.textContent='Gerando…';
   try{await gerarPdfMes()}catch(e){alert('Não consegui gerar o PDF.')}
-  b.disabled=false;b.textContent='PDF do mês'};
+  b.disabled=false;tx.textContent='PDF do mês'};
 ['prev','next'].forEach(i=>$(i).addEventListener('click',()=>{if($('pdfPrev'))$('pdfPrev').hidden=true}));
 
 // ===== Aparência: tema, cor de destaque e tamanho da letra =====
@@ -663,5 +663,14 @@ $('cFecha').replaceChildren(...[0,...Array.from({length:28},(_,i)=>i+1)].map(d=>
 function textoFecha(){const D=Number($('cFecha').value);$('cFechaTxt').textContent=D?`O período de cada mês termina no dia ${D}. Exemplo: o período de novembro vai de ${p2(D+1)}/10 a ${p2(D)}/11.`:'O período de cada mês vai do dia 1 ao último dia do mês.'}
 $('cFecha').onchange=textoFecha;
 
+// ===== Menu lateral =====
+$('bMenu').onclick=()=>{$('menuNome').textContent=(data.cfg.nome||'').trim()||'Meu Ponto';$('menu').showModal()};
+$('menuFecha').onclick=()=>$('menu').close();
+// fecha ao tocar numa opção (antes da ação) ou na área escura fora do menu
+$('menu').addEventListener('click',e=>{
+  if(e.target.closest('button.mi')){$('menu').close();return}
+  if(e.target===$('menu')){const r=$('menu').getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)$('menu').close()}
+},true);
+$('mCfg').onclick=()=>abreAjustes();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 tick();render();setInterval(tick,1000);setInterval(render,30000);

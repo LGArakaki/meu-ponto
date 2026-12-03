@@ -8,6 +8,7 @@ Cartão de ponto pessoal em formato de app (PWA): registre entrada e saída, des
 
 ## Recursos
 
+- **Tela inicial enxuta:** ícones, botão **+** para registros manuais e menu lateral com os relatórios e exportações
 - **Ponto com um toque:** registrar entrada e saída, nos turnos **dia** ou **noite**, inclusive quando o turno passa da meia-noite
 - **Intervalos automáticos:** defina o início e o fim de cada intervalo por turno; eles são descontados das horas trabalhadas
 - **Resumo do mês:** horas trabalhadas, dias trabalhados e lista de registros, com navegação entre os meses
@@ -34,9 +35,9 @@ Cartão de ponto pessoal em formato de app (PWA): registre entrada e saída, des
 1. Toque na **engrenagem** (Ajustes) e preencha o nome, o nome do emprego, os intervalos de cada turno e, se quiser, os valores e adicionais.
    - Para ter **outro emprego**, toque em **+ Adicionar outro emprego** nos Ajustes. Depois, troque de emprego pelos botões no topo da tela inicial.
 2. Na tela inicial, escolha o **turno** e toque em **Registrar entrada**. Ao terminar, toque em **Registrar saída**.
-3. Para corrigir ou incluir um dia, toque no registro na lista ou em **Adicionar manual**.
-4. Para gerar o relatório, use **PDF do mês**, **Exportar CSV** ou **Relatório de horas**. Use **‹ ›** para escolher outro mês.
-5. Em **Pagamentos**, registre o valor líquido que recebeu. Em **Gráficos**, acompanhe horas e valores.
+3. Para corrigir um dia, toque no registro na lista. Para incluir um dia, toque no botão **+**.
+4. Abra o **menu** (ícone de três linhas, no canto superior esquerdo) para ver **Relatório de horas, Gráficos, Pagamentos, PDF do mês, Exportar CSV** e **Ajustes**. Use as setas para escolher outro mês.
+5. No menu, em **Pagamentos**, registre o valor líquido que recebeu e, em **Gráficos**, acompanhe horas e valores.
 
 ## Ajustes
 
