@@ -1,4 +1,4 @@
-const APP_V=14;
+const APP_V=15;
 // elemento que não existe (index.html desatualizado) não derruba o app: vira um elemento solto
 const NULO=Object.assign(document.createElement('dialog'),{showModal(){}});
 const $=id=>document.getElementById(id)||NULO, KEY='meu-ponto';
@@ -19,6 +19,8 @@ function mostraErro(msg){
 addEventListener('error',e=>mostraErro('Erro ao carregar o app: '+e.message));
 if(document.documentElement.dataset.v!==String(APP_V))mostraErro('Atualização incompleta: o arquivo index.html está desatualizado. Envie ao GitHub todos os arquivos do ZIP (index.html inclusive) e abra o app de novo.');
 const seguro=f=>{try{f()}catch(e){mostraErro('Erro: '+e.message)}};
+// confere se o sw.js publicado é desta versão (um sw.js antigo no GitHub desliga as proteções de atualização)
+fetch('sw.js',{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const m=/const V='ponto-v(\d+)'/.exec(t);if(m&&m[1]!==String(APP_V))mostraErro(`O arquivo sw.js publicado é da versão ${m[1]}, mas o app é da versão ${APP_V}. Envie ao GitHub o sw.js do ZIP, substituindo o antigo, e abra o app de novo.`)}).catch(()=>{});
 let data={cfg:{nome:'',job:1},jobs:[{id:1,nome:'Emprego 1',dia:'',noite:'',pay:{}}],recs:[],pays:[],fech:[]}, salva=true;
 // dados antigos (um único emprego) viram o "Emprego 1"
 function migra(d){

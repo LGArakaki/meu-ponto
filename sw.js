@@ -1,4 +1,4 @@
-const V='ponto-v14', N='14', F=['./','index.html','app.js?v=14','manifest.json','icon-192.png','icon-512.png'];
+const V='ponto-v15', N='15', F=['./','index.html','app.js?v=15','manifest.json','icon-192.png','icon-512.png'];
 // só instala se index.html e app.js forem desta mesma versão; senão a instalação falha e o app continua na versão anterior
 self.addEventListener('install',e=>e.waitUntil((async()=>{
   const c=await caches.open(V);
