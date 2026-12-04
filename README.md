@@ -106,6 +106,11 @@ Feito com HTML, CSS e JavaScript, sem bibliotecas externas.
 
 ## Atualizações
 
+**Envie sempre todos os arquivos juntos**, principalmente o `index.html` e o `app.js`, que precisam ser da mesma versão. O app se protege se isso falhar:
+- se o envio estiver incompleto, o app **continua na versão anterior** em vez de quebrar;
+- se a tela abrir com o aviso vermelho “Atualização incompleta”, envie de novo todos os arquivos do ZIP e toque em **Atualizar app**, que renova os arquivos guardados e **não apaga seus dados**.
+
+
 Ao atualizar o app, envie **todos os arquivos juntos** ao repositório e confira em **Ajustes** o número da versão, no fim da tela. Os arquivos precisam ter os mesmos nomes (não pode haver cópias como `index (1).html`).
 
 Para quem mantém o código: ao alterar o app, mude o número da versão em `index.html` (`app.js?v=`), em `sw.js` (nome do cache e `app.js?v=`) e no texto “Versão” dos Ajustes.

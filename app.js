@@ -1,5 +1,24 @@
-const $=id=>document.getElementById(id), KEY='meu-ponto';
-addEventListener('error',e=>{const s=document.getElementById('status');if(s)s.textContent='Erro ao carregar: '+e.message});
+const APP_V=14;
+// elemento que não existe (index.html desatualizado) não derruba o app: vira um elemento solto
+const NULO=Object.assign(document.createElement('dialog'),{showModal(){}});
+const $=id=>document.getElementById(id)||NULO, KEY='meu-ponto';
+// renova os arquivos guardados pelo app (não apaga registros nem ajustes)
+async function atualizarApp(){try{const rs=await navigator.serviceWorker.getRegistrations();await Promise.all(rs.map(r=>r.unregister()));const ks=await caches.keys();await Promise.all(ks.filter(k=>k.startsWith('ponto-')).map(k=>caches.delete(k)))}catch(e){}location.reload()}
+function mostraErro(msg){
+  let b=document.getElementById('erroBar');
+  if(!b){
+    b=document.createElement('div');b.id='erroBar';b.setAttribute('role','alert');
+    b.style.cssText='position:fixed;left:8px;right:8px;top:8px;z-index:99;background:#fff;color:#1c1b22;border:2px solid #c2255c;border-radius:12px;padding:10px;font:14px system-ui,sans-serif;box-shadow:0 4px 16px #0006';
+    const t=document.createElement('div');t.id='erroTxt';
+    const r=document.createElement('button');r.textContent='Atualizar app (não apaga seus dados)';r.style.cssText='margin:8px 8px 0 0;padding:8px 12px;border-radius:10px;border:0;background:#6c3bff;color:#fff;font:inherit';r.onclick=atualizarApp;
+    const f=document.createElement('button');f.textContent='Fechar';f.style.cssText='margin-top:8px;padding:8px 12px;border-radius:10px;border:1px solid #888;background:#fff;color:#1c1b22;font:inherit';f.onclick=()=>b.remove();
+    b.append(t,r,f);(document.body||document.documentElement).append(b);
+  }
+  document.getElementById('erroTxt').textContent=msg;
+}
+addEventListener('error',e=>mostraErro('Erro ao carregar o app: '+e.message));
+if(document.documentElement.dataset.v!==String(APP_V))mostraErro('Atualização incompleta: o arquivo index.html está desatualizado. Envie ao GitHub todos os arquivos do ZIP (index.html inclusive) e abra o app de novo.');
+const seguro=f=>{try{f()}catch(e){mostraErro('Erro: '+e.message)}};
 let data={cfg:{nome:'',job:1},jobs:[{id:1,nome:'Emprego 1',dia:'',noite:'',pay:{}}],recs:[],pays:[],fech:[]}, salva=true;
 // dados antigos (um único emprego) viram o "Emprego 1"
 function migra(d){
@@ -148,17 +167,17 @@ function chipsEmprego(){
     b.onclick=()=>{data.cfg.job=j.id;save();if($('pdfPrev'))$('pdfPrev').hidden=true;render()};return b}));
 }
 function render(){
-  saudacao();chipsEmprego();
+  seguro(saudacao);seguro(chipsEmprego);
   const a=aberto(), mj=data.jobs.length>1, nomeJob=r=>data.jobs.find(j=>j.id===r.job)?.nome||'';
-  alertaJornada(a,mj&&a?nomeJob(a):'');
+  seguro(()=>alertaJornada(a,mj&&a?nomeJob(a):''));
   $('punch').textContent=a?'Registrar saída'+(mj&&a.job!==job().id?` · ${nomeJob(a)}`:''):'Registrar entrada';$('punch').className=a?'out':'';$('shiftBox').hidden=!!a;
   if(salva)$('status').textContent=a?`Entrada: ${dataCurta(a.in)} às ${hora(a.in)}${mj?` (${nomeJob(a)})`:''}. Trabalhado: ${dur(minutos(a,Math.max(a.in,agora())))}`:'Nenhum ponto em andamento.';
   const L=doMes(), fechados=L.filter(r=>r.out);
   $('month').textContent=ref.toLocaleDateString('pt-BR',{month:'long',year:'numeric'});
-  {const p=periodoAtual();$('perTxt').textContent=`Período: ${dataBR(new Date(p.ini))} a ${dataBR(new Date(p.fim))}`;$('perTxt').hidden=!job().fecha}
+  seguro(()=>{const p=periodoAtual();$('perTxt').textContent=`Período: ${dataBR(new Date(p.ini))} a ${dataBR(new Date(p.fim))}`;$('perTxt').hidden=!job().fecha});
   $('total').textContent=dur(fechados.reduce((s,r)=>s+minutos(r),0));
   $('days').textContent=new Set(fechados.map(r=>local(r.in).slice(0,10))).size;
-  estimativa(fechados);painelFechamento(fechados);metaMes(fechados);
+  seguro(()=>estimativa(fechados));seguro(()=>painelFechamento(fechados));seguro(()=>metaMes(fechados));
   $('list').replaceChildren(...L.map(r=>{
     const b=document.createElement('button');b.className='item';
     const e=document.createElement('span'), s=document.createElement('small'), t=document.createElement('b');
@@ -673,4 +692,4 @@ $('menu').addEventListener('click',e=>{
 },true);
 $('mCfg').onclick=()=>abreAjustes();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
-tick();render();setInterval(tick,1000);setInterval(render,30000);
+seguro(tick);seguro(render);setInterval(()=>seguro(tick),1000);setInterval(()=>seguro(render),30000);
